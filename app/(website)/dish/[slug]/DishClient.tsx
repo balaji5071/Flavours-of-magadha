@@ -14,7 +14,6 @@ import {
   Minus,
   Check,
   ShoppingCart,
-  MessageCircle,
   Clock,
   ArrowLeft,
   Share2,
@@ -465,16 +464,6 @@ Please confirm my order. Thank you!`;
                       <ShoppingCart size={14} /> Add to Feast
                     </button>
                   </div>
-                )}
-
-                {/* Direct Order via WhatsApp */}
-                {settings.whatsAppNumber && (
-                  <button
-                    onClick={handleWhatsAppOrder}
-                    className="bg-veg-green text-white hover:bg-veg-green/90 px-6 py-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer"
-                  >
-                    <MessageCircle size={14} /> Order on WhatsApp
-                  </button>
                 )}
               </div>
             </div>

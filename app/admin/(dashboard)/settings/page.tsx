@@ -2272,6 +2272,7 @@ function AdminSettingsContent() {
                   placeholder="Google maps iframe src URL"
                   className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2 px-3 text-sm focus:outline-none focus:ring-1 focus:ring-gold-primary focus:bg-white"
                 />
+                <p className="text-[11px] text-gray-500 mt-1">Supports Google Maps place link, share URL, full iframe code, or direct embed link.</p>
               </div>
 
               <div className="md:col-span-2">

@@ -4,6 +4,9 @@ import LocationModel from "@/models/Location";
 import { Metadata } from "next";
 import ContactClient from "./ContactClient";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 export const metadata: Metadata = {
   title: "Location & Support | Flavours of Mahadev",
   description: "Find us, reach us, or get help. Visit our royal kitchen, check delivery zones, and contact our support team.",
