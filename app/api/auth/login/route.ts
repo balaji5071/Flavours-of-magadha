@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import User from "@/models/User";
-import { comparePassword, signToken } from "@/lib/auth";
+import { comparePassword, hashPassword, signToken } from "@/lib/auth";
 
 export async function POST(req: NextRequest) {
   try {
@@ -13,7 +13,35 @@ export async function POST(req: NextRequest) {
 
     await connectToDatabase();
 
-    const user = await User.findOne({ email });
+    let user = await User.findOne({ email });
+
+    const envAdminEmail = process.env.ADMIN_EMAIL;
+    const envAdminPassword = process.env.ADMIN_PASSWORD;
+
+    // Auto-sync admin user from .env.local if logging in with environment credentials
+    if (
+      envAdminEmail &&
+      envAdminPassword &&
+      email.trim().toLowerCase() === envAdminEmail.trim().toLowerCase()
+    ) {
+      if (password === envAdminPassword) {
+        const passwordHash = hashPassword(envAdminPassword);
+        if (!user) {
+          user = await User.create({
+            name: "मगध Admin",
+            email: envAdminEmail,
+            passwordHash,
+            role: "admin",
+            permissions: ["all"],
+          });
+        } else {
+          user.passwordHash = passwordHash;
+          user.role = "admin";
+          await user.save();
+        }
+      }
+    }
+
     if (!user) {
       return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
     }

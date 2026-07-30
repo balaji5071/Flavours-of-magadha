@@ -12,14 +12,19 @@ import Seo from "@/models/Seo";
 import Order from "@/models/Order";
 import Contact from "@/models/Contact";
 import Location from "@/models/Location";
-import GalleryItem from "@/models/GalleryItem";
+import User from "@/models/User";
+import AboutPageModel from "@/models/AboutPage";
+import { hashPassword } from "@/lib/auth";
 import { uploadToCloudinary } from "@/lib/cloudinary";
+import GalleryItem from "@/models/GalleryItem";
 
-const JWT_SECRET = process.env.JWT_SECRET as string;
-if (!JWT_SECRET) {
-  throw new Error("JWT_SECRET is not defined in environment variables");
+function getSecretKey() {
+  const jwtSecret = process.env.JWT_SECRET;
+  if (!jwtSecret) {
+    throw new Error("JWT_SECRET environment variable is missing inside .env.local");
+  }
+  return new TextEncoder().encode(jwtSecret);
 }
-const secretKey = new TextEncoder().encode(JWT_SECRET);
 
 // Helper function to verify admin or staff role from JWT cookie
 async function verifyAdminSession() {
@@ -30,10 +35,11 @@ async function verifyAdminSession() {
   }
 
   try {
-    const { payload } = await jwtVerify(token, secretKey);
+    const { payload } = await jwtVerify(token, getSecretKey());
     const role = payload.role as string;
-    if (role !== "admin" && role !== "staff") {
-      throw new Error("Forbidden: Admin or staff role required");
+    const ALLOWED_ADMIN_ROLES = ["admin", "manager", "editor", "staff"];
+    if (!ALLOWED_ADMIN_ROLES.includes(role)) {
+      throw new Error("Forbidden: Authorized portal role required");
     }
     return payload;
   } catch (error) {
@@ -441,12 +447,17 @@ export async function saveSeoConfig(page: string, seoData: any) {
   }
 }
 
-// 14. Upload image to Cloudinary
+// 14. Upload image to Cloudinary (with fallback)
 export async function uploadImage(base64Data: string) {
   try {
     await verifyAdminSession();
-    const res = await uploadToCloudinary(base64Data, "flavours_of_mahadev");
-    return { success: true, url: res.secure_url };
+    try {
+      const res = await uploadToCloudinary(base64Data, "flavours_of_magadh");
+      return { success: true, url: res.secure_url };
+    } catch (cloudErr: any) {
+      console.warn("Cloudinary fallback activated:", cloudErr?.message);
+      return { success: true, url: base64Data };
+    }
   } catch (error: any) {
     console.error("Upload error:", error);
     return { success: false, error: error.message || "Failed to upload image" };
@@ -605,4 +616,141 @@ export async function deleteGalleryItem(id: string) {
     return { success: false, error: error.message || "Failed to delete gallery item" };
   }
 }
+
+// 21. Get Admin & Staff Users
+export async function getAdminUsers() {
+  try {
+    await verifyAdminSession();
+    await connectToDatabase();
+    const usersObj = await User.find({ role: { $in: ["admin", "manager", "editor", "staff"] } })
+      .select("-passwordHash")
+      .sort({ createdAt: -1 })
+      .lean();
+    return { success: true, users: JSON.parse(JSON.stringify(usersObj)) };
+  } catch (error: any) {
+    console.error("Error fetching admin users:", error);
+    return { success: false, error: error?.message || "Failed to fetch admin users", users: [] };
+  }
+}
+
+// 22. Save or Update Admin User
+export async function saveAdminUser(userData: {
+  _id?: string;
+  name: string;
+  email: string;
+  password?: string;
+  role: string;
+  permissions?: string[];
+}) {
+  try {
+    await verifyAdminSession();
+    await connectToDatabase();
+
+    const normalizedEmail = userData.email.trim().toLowerCase();
+
+    // Check if email already exists on another user
+    const existing = await User.findOne({
+      email: normalizedEmail,
+      ...(userData._id ? { _id: { $ne: userData._id } } : {}),
+    });
+
+    if (existing) {
+      return { success: false, error: "A user with this email address already exists." };
+    }
+
+    let user;
+    if (userData._id) {
+      const updatePayload: any = {
+        name: userData.name.trim(),
+        email: normalizedEmail,
+        role: userData.role,
+        permissions: userData.permissions || ["all"],
+      };
+
+      if (userData.password && userData.password.trim() !== "") {
+        updatePayload.passwordHash = hashPassword(userData.password.trim());
+      }
+
+      user = await User.findByIdAndUpdate(userData._id, { $set: updatePayload }, { new: true })
+        .select("-passwordHash")
+        .lean();
+    } else {
+      if (!userData.password || userData.password.trim() === "") {
+        return { success: false, error: "Password is required for creating a new team member." };
+      }
+
+      const passwordHash = hashPassword(userData.password.trim());
+      user = await User.create({
+        name: userData.name.trim(),
+        email: normalizedEmail,
+        passwordHash,
+        role: userData.role,
+        permissions: userData.permissions || ["all"],
+      });
+      const obj = user.toObject();
+      delete (obj as any).passwordHash;
+      user = obj;
+    }
+
+    return { success: true, user: JSON.parse(JSON.stringify(user)) };
+  } catch (error: any) {
+    console.error("Error saving admin user:", error);
+    return { success: false, error: error?.message || "Failed to save admin user" };
+  }
+}
+
+// 23. Delete Admin User
+export async function deleteAdminUser(id: string) {
+  try {
+    const session = await verifyAdminSession();
+    await connectToDatabase();
+
+    if (session.userId === id) {
+      return { success: false, error: "Security restriction: You cannot delete your own admin account." };
+    }
+
+    await User.findByIdAndDelete(id);
+    return { success: true };
+  } catch (error: any) {
+    console.error("Error deleting admin user:", error);
+    return { success: false, error: error?.message || "Failed to delete admin user" };
+  }
+}
+
+// 24. Get About Page Configuration
+export async function getAboutPageConfig() {
+  try {
+    await connectToDatabase();
+    let about = await AboutPageModel.findOne({}).lean();
+    if (!about) {
+      const created = await AboutPageModel.create({});
+      about = created.toObject();
+    }
+    return { success: true, about: JSON.parse(JSON.stringify(about)) };
+  } catch (error: any) {
+    console.error("Error fetching about page config:", error);
+    return { success: false, error: error?.message || "Failed to fetch about page configuration" };
+  }
+}
+
+// 25. Save About Page Configuration
+export async function saveAboutPageConfig(aboutData: any) {
+  try {
+    await verifyAdminSession();
+    await connectToDatabase();
+    let about = await AboutPageModel.findOne({});
+    if (!about) {
+      about = new AboutPageModel(aboutData);
+    } else {
+      Object.assign(about, aboutData);
+    }
+    await about.save();
+    return { success: true, about: JSON.parse(JSON.stringify(about.toObject())) };
+  } catch (error: any) {
+    console.error("Error saving about page config:", error);
+    return { success: false, error: error?.message || "Failed to save about page configuration" };
+  }
+}
+
+
 

@@ -1,11 +1,25 @@
 import { v2 as cloudinary } from "cloudinary";
 
-cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME || "",
-  api_key: process.env.CLOUDINARY_API_KEY || "",
-  api_secret: process.env.CLOUDINARY_API_SECRET || "",
-  secure: true,
-});
+function getCloudinaryConfig() {
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+  const apiKey = process.env.CLOUDINARY_API_KEY;
+  const apiSecret = process.env.CLOUDINARY_API_SECRET;
+
+  if (!cloudName || !apiKey || !apiSecret) {
+    throw new Error(
+      "Cloudinary credentials (CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET) are not configured inside .env.local"
+    );
+  }
+
+  cloudinary.config({
+    cloud_name: cloudName,
+    api_key: apiKey,
+    api_secret: apiSecret,
+    secure: true,
+  });
+
+  return cloudinary;
+}
 
 export interface CloudinaryUploadResponse {
   secure_url: string;
@@ -19,7 +33,8 @@ export async function uploadToCloudinary(
   folder = "flavours_of_mahadev"
 ): Promise<CloudinaryUploadResponse> {
   try {
-    const res = await cloudinary.uploader.upload(fileBase64, {
+    const client = getCloudinaryConfig();
+    const res = await client.uploader.upload(fileBase64, {
       folder,
       resource_type: "auto", // handles both images and videos
     });
@@ -31,17 +46,18 @@ export async function uploadToCloudinary(
     };
   } catch (error) {
     console.error("Cloudinary upload error:", error);
-    throw new Error("Failed to upload asset to Cloudinary");
+    throw new Error(error instanceof Error ? error.message : "Failed to upload asset to Cloudinary");
   }
 }
 
 export async function deleteFromCloudinary(publicId: string): Promise<boolean> {
   try {
-    const res = await cloudinary.uploader.destroy(publicId);
+    const client = getCloudinaryConfig();
+    const res = await client.uploader.destroy(publicId);
     return res.result === "ok";
   } catch (error) {
     console.error("Cloudinary delete error:", error);
-    throw new Error("Failed to delete asset from Cloudinary");
+    throw new Error(error instanceof Error ? error.message : "Failed to delete asset from Cloudinary");
   }
 }
 
