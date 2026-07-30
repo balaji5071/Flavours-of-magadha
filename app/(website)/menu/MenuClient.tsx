@@ -49,6 +49,7 @@ interface MenuItemType {
   price: number;
   offerPrice?: number;
   category: string;
+  categoryName?: string;
   preparationTime: number;
   ingredients: string[];
   nutrition: {
