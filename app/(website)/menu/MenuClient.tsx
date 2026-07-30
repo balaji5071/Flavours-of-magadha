@@ -62,6 +62,8 @@ interface MenuItemType {
   available: boolean;
   spiceLevels: number[];
   customizations: CustomizationType[];
+  portionSize?: string;
+  serves?: number;
 }
 
 interface MenuClientProps {
@@ -212,6 +214,8 @@ export default function MenuClient({ initialCategories, initialItems }: MenuClie
         selectedSpiceLevel: undefined,
         selectedCustomizations: [],
         image: item.images?.[0] || "/images/default-dish.png",
+        portionSize: item.portionSize,
+        serves: item.serves,
       });
     }
   };
@@ -229,6 +233,8 @@ export default function MenuClient({ initialCategories, initialItems }: MenuClie
       selectedSpiceLevel: selectedItemForCustomization.spiceLevels?.length ? customizationSpice : undefined,
       selectedCustomizations: selectedAddons,
       image: selectedItemForCustomization.images?.[0] || "/images/default-dish.png",
+      portionSize: selectedItemForCustomization.portionSize,
+      serves: selectedItemForCustomization.serves,
     });
 
     setSelectedItemForCustomization(null);
@@ -339,8 +345,8 @@ export default function MenuClient({ initialCategories, initialItems }: MenuClie
           </div>
         </aside>
 
-        {/* COLUMN 2: DISHES LIST (6 cols) */}
-        <main className="lg:col-span-6 space-y-6">
+        {/* COLUMN 2: DISHES LIST (9 cols) */}
+        <main className="lg:col-span-9 space-y-6">
           {/* Header & Filter Row */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-royal-purple/5 shadow-sm">
             <div>
@@ -495,129 +501,6 @@ export default function MenuClient({ initialCategories, initialItems }: MenuClie
             </div>
           )}
         </main>
-
-        {/* COLUMN 3: CART/SELECTION PANEL (3 cols) */}
-        <aside className="lg:col-span-3 lg:sticky lg:top-24">
-          <div className="bg-white rounded-2xl border border-royal-purple/5 shadow-sm overflow-hidden">
-            {/* Cart Header */}
-            <div className="bg-royal-purple text-gold-accent p-4 border-b border-gold-primary/10">
-              <div className="flex items-center gap-2">
-                <div className="h-7 w-7 rounded-full bg-gold-primary/20 flex items-center justify-center border border-gold-primary/30">
-                  <ShoppingCart size={14} className="text-gold-accent" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-serif font-bold text-white leading-tight">Your Selection</h3>
-                  <p className="text-[10px] text-cream-bg/60 uppercase tracking-widest font-semibold mt-0.5">
-                    Exquisite tastes await
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Cart Items list */}
-            {cartItems.length === 0 ? (
-              <div className="p-8 text-center bg-white flex flex-col items-center">
-                <ShoppingCart className="text-royal-purple/10 h-10 w-10 mb-2 stroke-[1.5]" />
-                <p className="text-xs text-text-muted font-medium">Your platter is empty.</p>
-                <p className="text-[10px] text-text-muted/60 mt-1">Select royal delicacies to begin.</p>
-              </div>
-            ) : (
-              <div className="divide-y divide-royal-purple/5 bg-white max-h-[350px] overflow-y-auto">
-                {cartItems.map((item) => {
-                  const customizationsCost = item.selectedCustomizations.reduce((sum, c) => sum + c.price, 0);
-                  const totalItemPrice = (item.price + customizationsCost) * item.qty;
-
-                  return (
-                    <div key={item.id} className="p-3 flex gap-3 items-start hover:bg-cream-bg/25 transition-colors">
-                      {/* Image Thumbnail */}
-                      <div className="relative h-12 w-12 rounded-lg overflow-hidden bg-cream-muted shrink-0 border border-royal-purple/5">
-                        <Image
-                          src={item.image || "/images/default-dish.png"}
-                          alt={item.name}
-                          fill
-                          sizes="48px"
-                          className="object-cover"
-                        />
-                      </div>
-                      
-                      {/* Item info */}
-                      <div className="flex-1 min-w-0">
-                        <h4 className="font-serif text-xs font-bold text-royal-purple truncate leading-snug">
-                          {item.name}
-                        </h4>
-                        
-                        {/* Selected customizations description */}
-                        {item.selectedSpiceLevel && (
-                          <span className="block text-[9px] text-amber-700 font-semibold mt-0.5">
-                            Spice: {getSpiceLabel(item.selectedSpiceLevel)}
-                          </span>
-                        )}
-                        {item.selectedCustomizations.length > 0 && (
-                          <span className="block text-[9px] text-text-muted truncate mt-0.5">
-                            + {item.selectedCustomizations.map((c) => c.name).join(", ")}
-                          </span>
-                        )}
-
-                        {/* Qty Controls and Price row */}
-                        <div className="flex items-center justify-between mt-2">
-                          <div className="flex items-center gap-1.5 bg-gray-50 border border-gray-150 rounded-full p-0.5">
-                            <button
-                              onClick={() => updateQty(item.id, item.qty - 1)}
-                              className="h-5 w-5 rounded-full flex items-center justify-center text-text-muted hover:bg-gray-200"
-                            >
-                              <Minus size={10} />
-                            </button>
-                            <span className="text-[10px] font-bold w-3 text-center text-royal-purple">{item.qty}</span>
-                            <button
-                              onClick={() => updateQty(item.id, item.qty + 1)}
-                              className="h-5 w-5 rounded-full flex items-center justify-center text-text-muted hover:bg-gray-200"
-                            >
-                              <Plus size={10} />
-                            </button>
-                          </div>
-                          <span className="text-xs font-bold text-royal-purple font-serif">
-                            ₹{totalItemPrice}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Calculations & Buttons (only if items exist) */}
-            {cartItems.length > 0 && (
-              <div className="border-t border-royal-purple/5 bg-gray-50 p-4 space-y-3">
-                <div className="space-y-1.5 text-xs text-text-muted font-medium">
-                  <div className="flex justify-between">
-                    <span>Subtotal</span>
-                    <span className="text-royal-purple font-bold">₹{getSubtotal().toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Taxes ({settings.taxes ?? 5}%)</span>
-                    <span className="text-royal-purple font-bold">₹{getTaxAmount().toFixed(2)}</span>
-                  </div>
-                </div>
-
-                <div className="flex justify-between pt-2 border-t border-dashed border-royal-purple/10 text-sm font-bold text-royal-purple font-serif">
-                  <span>Grand Total</span>
-                  <span>₹{getGrandTotal().toFixed(2)}</span>
-                </div>
-
-                <button
-                  onClick={() => setShowCheckoutModal(true)}
-                  className="w-full bg-royal-purple text-gold-accent hover:bg-royal-purple-light border border-gold-primary/20 py-3 px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-sm hover:shadow transition-all cursor-pointer"
-                >
-                  <span>Proceed to Checkout</span>
-                </button>
-                <p className="text-[9px] text-center text-text-muted/60 uppercase tracking-widest font-bold">
-                  Safe & Royal Secure Payments
-                </p>
-              </div>
-            )}
-          </div>
-        </aside>
 
       </div>
 

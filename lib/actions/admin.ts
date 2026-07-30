@@ -12,6 +12,7 @@ import Seo from "@/models/Seo";
 import Order from "@/models/Order";
 import Contact from "@/models/Contact";
 import Location from "@/models/Location";
+import GalleryItem from "@/models/GalleryItem";
 import { uploadToCloudinary } from "@/lib/cloudinary";
 
 const JWT_SECRET = process.env.JWT_SECRET as string;
@@ -204,6 +205,8 @@ export async function saveMenuItem(menuItemData: {
   available: boolean;
   spiceLevels: number[];
   customizations: { name: string; price: number; required?: boolean }[];
+  portionSize?: string;
+  serves?: number;
 }) {
   try {
     await verifyAdminSession();
@@ -229,6 +232,8 @@ export async function saveMenuItem(menuItemData: {
           available: menuItemData.available,
           spiceLevels: menuItemData.spiceLevels,
           customizations: menuItemData.customizations,
+          portionSize: menuItemData.portionSize || "",
+          serves: menuItemData.serves ? Number(menuItemData.serves) : 1,
         },
         { new: true }
       ).lean();
@@ -250,6 +255,8 @@ export async function saveMenuItem(menuItemData: {
         available: menuItemData.available,
         spiceLevels: menuItemData.spiceLevels,
         customizations: menuItemData.customizations,
+        portionSize: menuItemData.portionSize || "",
+        serves: menuItemData.serves ? Number(menuItemData.serves) : 1,
       });
       menuItem = menuItem.toObject();
     }
@@ -498,3 +505,104 @@ export async function deleteLocation(locationId: string) {
     return { success: false, error: error.message || "Failed to delete location" };
   }
 }
+
+// 18. Get Gallery Media Items
+export async function getGalleryItems() {
+  try {
+    await verifyAdminSession();
+    await connectToDatabase();
+    const items = await GalleryItem.find({}).sort({ order: 1, createdAt: -1 }).lean();
+    return { success: true, items: JSON.parse(JSON.stringify(items)) };
+  } catch (error: any) {
+    console.error("Error fetching gallery items:", error);
+    return { success: false, error: error.message || "Failed to fetch gallery items", items: [] };
+  }
+}
+
+// 19. Save or Update Gallery Media Item (with 20MB video size check)
+export async function saveGalleryItem(itemData: {
+  _id?: string;
+  title: string;
+  type: "video" | "image";
+  url: string;
+  thumbnail?: string;
+  category: "reels" | "dishes" | "kitchen" | "ambiance";
+  description?: string;
+  dishSlug?: string;
+  order?: number;
+  fileBase64?: string;
+  fileSizeBytes?: number;
+}) {
+  try {
+    await verifyAdminSession();
+    await connectToDatabase();
+
+    const MAX_VIDEO_SIZE = 20 * 1024 * 1024; // 20 MB in bytes
+
+    // Check video size limit
+    if (itemData.type === "video") {
+      if (itemData.fileSizeBytes && itemData.fileSizeBytes > MAX_VIDEO_SIZE) {
+        return { success: false, error: "Video file size must be under 20MB." };
+      }
+      if (itemData.fileBase64) {
+        // Base64 size estimation
+        const base64Length = itemData.fileBase64.length - (itemData.fileBase64.indexOf(",") + 1);
+        const approxBytes = (base64Length * 3) / 4;
+        if (approxBytes > MAX_VIDEO_SIZE) {
+          return { success: false, error: "Video file size must be under 20MB." };
+        }
+      }
+    }
+
+    let finalUrl = itemData.url;
+    const finalThumbnail = itemData.thumbnail;
+
+    // Handle Cloudinary upload if base64 provided
+    if (itemData.fileBase64) {
+      try {
+        const uploadRes = await uploadToCloudinary(itemData.fileBase64, "gallery_reels");
+        finalUrl = uploadRes.secure_url;
+      } catch (uploadErr) {
+        console.warn("Cloudinary upload fallback to direct URL:", uploadErr);
+      }
+    }
+
+    const payload = {
+      title: itemData.title,
+      type: itemData.type,
+      url: finalUrl,
+      thumbnail: finalThumbnail || (itemData.type === "image" ? finalUrl : undefined),
+      category: itemData.category || "reels",
+      description: itemData.description,
+      dishSlug: itemData.dishSlug,
+      order: itemData.order ?? 0,
+    };
+
+    let result;
+    if (itemData._id) {
+      result = await GalleryItem.findByIdAndUpdate(itemData._id, { $set: payload }, { new: true }).lean();
+    } else {
+      result = await GalleryItem.create(payload);
+      result = result.toObject();
+    }
+
+    return { success: true, item: JSON.parse(JSON.stringify(result)) };
+  } catch (error: any) {
+    console.error("Error saving gallery item:", error);
+    return { success: false, error: error.message || "Failed to save gallery item" };
+  }
+}
+
+// 20. Delete Gallery Item
+export async function deleteGalleryItem(id: string) {
+  try {
+    await verifyAdminSession();
+    await connectToDatabase();
+    await GalleryItem.findByIdAndDelete(id);
+    return { success: true };
+  } catch (error: any) {
+    console.error("Error deleting gallery item:", error);
+    return { success: false, error: error.message || "Failed to delete gallery item" };
+  }
+}
+

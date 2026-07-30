@@ -11,6 +11,8 @@ export interface ICartItem {
   selectedSpiceLevel?: number;
   selectedCustomizations: { name: string; price: number }[];
   image?: string;
+  portionSize?: string;
+  serves?: number;
 }
 
 export interface ICouponInfo {
