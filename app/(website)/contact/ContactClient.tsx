@@ -38,12 +38,51 @@ interface ContactClientProps {
   locations: LocationData[];
 }
 
+function formatGoogleMapEmbedUrl(url?: string | null, fallbackAddress?: string | null): string | null {
+  if (!url && !fallbackAddress) return null;
+
+  let rawUrl = (url || "").trim();
+
+  // 1. Extract src if user pasted an <iframe> HTML snippet
+  if (rawUrl.includes("<iframe")) {
+    const match = rawUrl.match(/src=["']([^"']+)["']/);
+    if (match && match[1]) {
+      rawUrl = match[1];
+    }
+  }
+
+  // 2. If it's already a valid embed URL
+  if (rawUrl.includes("google.com/maps/embed") || rawUrl.includes("output=embed")) {
+    return rawUrl;
+  }
+
+  // 3. Extract place name from standard google.com/maps/place/LOCATION/...
+  if (rawUrl.includes("google.com/maps/place/")) {
+    const placeMatch = rawUrl.match(/maps\/place\/([^/@?]+)/);
+    if (placeMatch && placeMatch[1]) {
+      const placeName = decodeURIComponent(placeMatch[1].replace(/\+/g, " "));
+      return `https://maps.google.com/maps?q=${encodeURIComponent(placeName)}&output=embed`;
+    }
+  }
+
+  // 4. Fallback using address or query
+  if (fallbackAddress) {
+    return `https://maps.google.com/maps?q=${encodeURIComponent(fallbackAddress)}&output=embed`;
+  }
+
+  if (rawUrl.startsWith("http")) {
+    return `https://maps.google.com/maps?q=${encodeURIComponent(rawUrl)}&output=embed`;
+  }
+
+  return null;
+}
+
 export default function ContactClient({ contact, locations }: ContactClientProps) {
   const phone = contact?.phone || null;
   const whatsApp = contact?.whatsApp ? contact.whatsApp.replace(/\D/g, "") : null;
   const email = contact?.email || null;
   const address = contact?.address || null;
-  const mapUrl = contact?.googleMapUrl || null;
+  const mapUrl = formatGoogleMapEmbedUrl(contact?.googleMapUrl, contact?.address);
   const hours = contact?.workingHours || null;
 
   return (

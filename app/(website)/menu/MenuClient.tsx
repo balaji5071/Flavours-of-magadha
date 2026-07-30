@@ -329,11 +329,12 @@ export default function MenuClient({ initialCategories, initialItems }: MenuClie
         
         {/* COLUMN 1: CATEGORIES SIDEBAR (3 cols) */}
         <aside className="lg:col-span-3 space-y-4">
-          <div className="bg-white rounded-2xl border border-royal-purple/5 p-4 shadow-sm">
-            <h3 className="text-xs font-bold text-royal-purple/40 uppercase tracking-widest px-3 mb-3">
-              Categories
+          <div className="bg-white/90 backdrop-blur-md rounded-2xl border border-gold-primary/20 p-4 shadow-md shadow-royal-purple/5">
+            <h3 className="text-xs font-bold text-royal-purple/50 uppercase tracking-widest px-3 mb-3 flex items-center justify-between">
+              <span>Categories</span>
+              <span className="text-[10px] text-gold-primary font-serif font-semibold">Menu</span>
             </h3>
-            <div className="flex lg:flex-col overflow-x-auto lg:overflow-visible gap-2 pb-2 lg:pb-0 scrollbar-none">
+            <div className="flex lg:flex-col overflow-x-auto lg:overflow-visible gap-2 pb-2 lg:pb-0 no-scrollbar">
               {initialCategories.map((cat) => {
                 const isActive = selectedCategory?._id === cat._id;
                 return (
@@ -342,14 +343,14 @@ export default function MenuClient({ initialCategories, initialItems }: MenuClie
                     onClick={() => setSelectedCategory(cat)}
                     className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all whitespace-nowrap cursor-pointer w-auto lg:w-full text-left ${
                       isActive
-                        ? "bg-royal-purple text-gold-accent shadow-md shadow-royal-purple/10 border-b-2 border-gold-primary lg:border-b-0 lg:border-l-4"
-                        : "text-text-muted hover:bg-royal-purple/5 hover:text-royal-purple border-b-2 border-transparent lg:border-b-0 lg:border-l-4"
+                        ? "bg-royal-purple text-gold-accent shadow-md shadow-royal-purple/20 border-b-2 border-gold-primary lg:border-b-0 lg:border-l-4 scale-[1.01]"
+                        : "text-royal-purple/70 hover:bg-royal-purple/5 hover:text-royal-purple border-b-2 border-transparent lg:border-b-0 lg:border-l-4"
                     }`}
                   >
-                    <span className={isActive ? "text-gold-accent" : "text-royal-purple/60"}>
+                    <span className={isActive ? "text-gold-accent" : "text-gold-primary"}>
                       {getCategoryIcon(cat.icon)}
                     </span>
-                    <span>{cat.name}</span>
+                    <span className="capitalize">{cat.name}</span>
                   </button>
                 );
               })}
@@ -360,27 +361,40 @@ export default function MenuClient({ initialCategories, initialItems }: MenuClie
         {/* COLUMN 2: DISHES LIST (9 cols) */}
         <main className="lg:col-span-9 space-y-6">
           {/* Header & Filter Row */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-royal-purple/5 shadow-sm">
-            <div>
-              <h2 className="title-serif text-2xl font-bold text-royal-purple">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white/90 backdrop-blur-md p-5 rounded-2xl border border-gold-primary/20 shadow-md shadow-royal-purple/5">
+            <div className="flex items-center gap-3">
+              <h2 className="title-serif text-2xl font-bold text-royal-purple capitalize">
                 {selectedCategory ? `${selectedCategory.name} Selection` : "All Dishes"}
               </h2>
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-royal-purple/5 text-royal-purple border border-royal-purple/10">
+                {filteredItems.length} {filteredItems.length === 1 ? "Dish" : "Dishes"}
+              </span>
             </div>
             {/* Veg/Non-Veg filters */}
-            <div className="flex bg-cream-muted/50 p-1 rounded-full border border-royal-purple/5 max-w-max self-start sm:self-auto">
-              {(["all", "veg", "non-veg"] as const).map((filter) => (
-                <button
-                  key={filter}
-                  onClick={() => setDietFilter(filter)}
-                  className={`px-4 py-1.5 rounded-full text-xs font-bold capitalize transition-all cursor-pointer ${
-                    dietFilter === filter
-                      ? "bg-white text-royal-purple shadow-sm border border-royal-purple/5"
-                      : "text-text-muted hover:text-royal-purple"
-                  }`}
-                >
-                  {filter === "all" ? "All" : filter === "veg" ? "Vegetarian" : "Non-Veg"}
-                </button>
-              ))}
+            <div className="flex bg-cream-bg/80 p-1.5 rounded-full border border-gold-primary/20 shadow-xs max-w-max self-start sm:self-auto gap-1">
+              {[
+                { id: "all", label: "All", badge: null },
+                { id: "veg", label: "Vegetarian", badge: "bg-veg-green" },
+                { id: "non-veg", label: "Non-Veg", badge: "bg-red-600" },
+              ].map((filter) => {
+                const isActive = dietFilter === filter.id;
+                return (
+                  <button
+                    key={filter.id}
+                    onClick={() => setDietFilter(filter.id as any)}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-all duration-300 cursor-pointer ${
+                      isActive
+                        ? "bg-royal-purple text-gold-accent border border-gold-primary/40 shadow-md shadow-royal-purple/20 scale-[1.02]"
+                        : "bg-transparent text-royal-purple/70 hover:bg-royal-purple/5 hover:text-royal-purple"
+                    }`}
+                  >
+                    {filter.badge && (
+                      <span className={`w-2 h-2 rounded-full ${filter.badge} shadow-xs`} />
+                    )}
+                    <span>{filter.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 

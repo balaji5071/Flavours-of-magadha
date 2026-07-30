@@ -546,32 +546,48 @@ export default function GalleryClient({ initialItems }: GalleryClientProps) {
       </section>
 
       {/* FILTER TABS */}
-      <div className="container-custom max-w-6xl mx-auto px-4 mt-8">
-        <div className="flex flex-wrap items-center justify-center gap-2 md:gap-3 bg-white p-2 rounded-2xl border border-royal-purple/10 shadow-xs">
-          {[
-            { id: "all", label: "All Media", icon: Layers },
-            { id: "reels", label: "Short Reels 🎬", icon: Film },
-            { id: "dishes", label: "Royal Dishes 📸", icon: Utensils },
-            { id: "kitchen", label: "Behind The Scenes", icon: Camera },
-            { id: "ambiance", label: "Royal Ambiance", icon: Sparkles },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeCategory === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveCategory(tab.id as any)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                  isActive
-                    ? "bg-royal-purple text-gold-accent border border-gold-primary/30 shadow-md scale-105"
-                    : "bg-transparent text-text-muted hover:bg-cream-muted hover:text-royal-purple"
-                }`}
-              >
-                <Icon size={14} />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
+      <div className="container-custom max-w-6xl mx-auto px-4 -mt-6 relative z-20">
+        <div className="bg-white/90 backdrop-blur-xl p-2 sm:p-2.5 rounded-full border border-gold-primary/20 shadow-xl shadow-royal-purple/5 max-w-4xl mx-auto">
+          <div className="flex items-center justify-start sm:justify-center gap-2 overflow-x-auto no-scrollbar py-1 px-1">
+            {[
+              { id: "all", label: "All Media", icon: Layers },
+              { id: "reels", label: "Short Reels", icon: Film },
+              { id: "dishes", label: "Royal Dishes", icon: Utensils },
+              { id: "kitchen", label: "Behind The Scenes", icon: Camera },
+              { id: "ambiance", label: "Royal Ambiance", icon: Sparkles },
+            ].map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeCategory === tab.id;
+              const count =
+                tab.id === "all"
+                  ? items.length
+                  : items.filter((it) => it.category === tab.id).length;
+
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveCategory(tab.id as any)}
+                  className={`flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold whitespace-nowrap transition-all duration-300 cursor-pointer shrink-0 ${
+                    isActive
+                      ? "bg-royal-purple text-gold-accent border border-gold-primary/40 shadow-lg shadow-royal-purple/20 scale-[1.03]"
+                      : "bg-transparent text-royal-purple/70 hover:bg-royal-purple/5 hover:text-royal-purple"
+                  }`}
+                >
+                  <Icon size={14} className={isActive ? "text-gold-accent" : "text-gold-primary"} />
+                  <span>{tab.label}</span>
+                  <span
+                    className={`ml-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold transition-colors ${
+                      isActive
+                        ? "bg-gold-primary/20 text-gold-accent border border-gold-accent/30"
+                        : "bg-royal-purple/5 text-royal-purple/70"
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
