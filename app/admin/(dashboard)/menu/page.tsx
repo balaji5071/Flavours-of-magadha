@@ -267,6 +267,8 @@ function AdminMenuContent() {
         available: item.available !== undefined ? item.available : true,
         spiceLevels: item.spiceLevels || [1, 2, 3],
         customizations: item.customizations || [],
+        portionSize: item.portionSize || "",
+        serves: item.serves || 1,
       });
     } else {
       setSelectedItem(null);
@@ -288,6 +290,8 @@ function AdminMenuContent() {
         available: true,
         spiceLevels: [1, 2, 3],
         customizations: [],
+        portionSize: "",
+        serves: 1,
       });
     }
     setItemModalOpen(true);
@@ -310,6 +314,8 @@ function AdminMenuContent() {
         offerPrice: itemForm.offerPrice ? Number(itemForm.offerPrice) : undefined,
         category: itemForm.category,
         preparationTime: Number(itemForm.preparationTime),
+        portionSize: itemForm.portionSize,
+        serves: Number(itemForm.serves || 1),
         ingredients: itemForm.ingredientsText
           ? itemForm.ingredientsText.split(",").map((s: string) => s.trim()).filter(Boolean)
           : [],
@@ -927,6 +933,35 @@ function AdminMenuContent() {
                     value={itemForm.offerPrice}
                     onChange={(e) => setItemForm({ ...itemForm, offerPrice: e.target.value })}
                     placeholder="e.g. 499"
+                    className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2 px-3 text-sm focus:outline-none focus:ring-1 focus:ring-gold-primary focus:bg-white"
+                  />
+                </div>
+              </div>
+
+              {/* Portion Size & Serving Capacity */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-gray-100 pt-3">
+                <div>
+                  <label className="block text-xs font-semibold text-royal-purple uppercase tracking-wider mb-1">
+                    Portion Size / Weight (e.g. 500g, 1 kg)
+                  </label>
+                  <input
+                    type="text"
+                    value={itemForm.portionSize || ""}
+                    onChange={(e) => setItemForm({ ...itemForm, portionSize: e.target.value })}
+                    placeholder="e.g. 500g, 1 kg, 750 grams"
+                    className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2 px-3 text-sm focus:outline-none focus:ring-1 focus:ring-gold-primary focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-royal-purple uppercase tracking-wider mb-1">
+                    Serves (Number of People)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={itemForm.serves || 1}
+                    onChange={(e) => setItemForm({ ...itemForm, serves: e.target.value })}
+                    placeholder="e.g. 1, 2, 4"
                     className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2 px-3 text-sm focus:outline-none focus:ring-1 focus:ring-gold-primary focus:bg-white"
                   />
                 </div>

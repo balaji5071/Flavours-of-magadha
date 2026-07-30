@@ -16,6 +16,8 @@ interface SpecialItem {
   images?: string[];
   bestSeller?: boolean;
   vegNonVeg: "veg" | "non-veg";
+  portionSize?: string;
+  serves?: number;
 }
 
 interface DishCardProps {
@@ -40,6 +42,8 @@ export default function DishCard({ dish }: DishCardProps) {
       vegNonVeg: dish.vegNonVeg,
       selectedCustomizations: [],
       image: displayImage,
+      portionSize: dish.portionSize,
+      serves: dish.serves,
     });
 
     setAdded(true);

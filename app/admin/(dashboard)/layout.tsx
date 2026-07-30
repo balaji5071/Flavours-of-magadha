@@ -14,6 +14,7 @@ import {
   User,
   Loader2,
   Ticket,
+  Film,
 } from "lucide-react";
 
 export default function AdminDashboardLayout({
@@ -79,6 +80,11 @@ export default function AdminDashboardLayout({
       name: "Coupon Management",
       href: "/admin/coupons",
       icon: Ticket,
+    },
+    {
+      name: "Reels & Gallery",
+      href: "/admin/gallery",
+      icon: Film,
     },
     {
       name: "Settings & Content",

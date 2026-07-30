@@ -130,10 +130,12 @@ export default function CartPage() {
     else msg += `*Address:* ${form.address}\n`;
     msg += `\n*Items:*\n`;
     items.forEach((i) => {
+      const portion = i.portionSize ? ` (${i.portionSize})` : "";
+      const serves = i.serves ? ` [Serves ${i.serves}]` : "";
       const addons = i.selectedCustomizations.length ? ` (+ ${i.selectedCustomizations.map((c) => c.name).join(", ")})` : "";
       const spice = i.selectedSpiceLevel ? ` [${getSpiceLabel(i.selectedSpiceLevel)}]` : "";
       const cost = (i.price + i.selectedCustomizations.reduce((s, c) => s + c.price, 0)) * i.qty;
-      msg += `• ${i.qty}x ${i.name}${spice}${addons} - ₹${cost}\n`;
+      msg += `• ${i.qty}x ${i.name}${portion}${serves}${spice}${addons} - ₹${cost}\n`;
     });
     msg += `\n*Subtotal:* ₹${subtotal.toFixed(2)}\n`;
     if (discount > 0) msg += `*Discount (${coupon?.code}):* -₹${discount.toFixed(2)}\n`;
@@ -229,6 +231,16 @@ export default function CartPage() {
 
                       {/* Tags */}
                       <div className="flex flex-wrap gap-1.5">
+                        {item.portionSize && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200/60 flex items-center gap-1">
+                            ⚖ {item.portionSize}
+                          </span>
+                        )}
+                        {item.serves !== undefined && item.serves > 0 && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200/60 flex items-center gap-1">
+                            👥 Serves {item.serves} {item.serves === 1 ? "person" : "people"}
+                          </span>
+                        )}
                         {item.selectedSpiceLevel && (
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
                             🌶 {getSpiceLabel(item.selectedSpiceLevel)}

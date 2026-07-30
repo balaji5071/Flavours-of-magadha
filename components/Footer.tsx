@@ -84,6 +84,11 @@ export default function Footer() {
               </Link>
             </li>
             <li>
+              <Link href="/gallery" className="hover:text-gold-accent transition-colors font-light text-cream-bg/85">
+                Reels &amp; Gallery
+              </Link>
+            </li>
+            <li>
               <Link href="/contact" className="hover:text-gold-accent transition-colors font-light text-cream-bg/85">
                 Contact Us
               </Link>

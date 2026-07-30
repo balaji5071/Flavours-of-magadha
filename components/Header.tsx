@@ -156,6 +156,7 @@ export default function Header() {
               {[
                 { href: "/", label: "Home" },
                 { href: "/menu", label: "Menu" },
+                { href: "/gallery", label: "Reels & Gallery" },
                 { href: "/about", label: "About" },
                 { href: "/contact", label: "Location & Support" },
               ].map((link) => {
@@ -283,6 +284,7 @@ export default function Header() {
                 {[
                   { href: "/", label: "Home" },
                   { href: "/menu", label: "Menu" },
+                  { href: "/gallery", label: "Reels & Gallery" },
                   { href: "/about", label: "About" },
                   { href: "/contact", label: "Location & Support" },
                 ].map((link) => {

@@ -33,6 +33,8 @@ export interface IMenuItem extends Document {
   tags: string[];
   spiceLevels: number[]; // e.g. [1, 2, 3] representing Mild, Medium, Spicy
   customizations: ICustomization[];
+  portionSize?: string; // e.g. "500g", "1 kg", "250g"
+  serves?: number; // e.g. 1, 2, 4 people
   createdAt: Date;
   updatedAt: Date;
 }
@@ -71,6 +73,8 @@ const MenuItemSchema: Schema<IMenuItem> = new Schema(
     tags: [{ type: String, index: true }],
     spiceLevels: [{ type: Number }], // e.g. [1, 2, 3] for Mild, Medium, Hot
     customizations: [CustomizationSchema],
+    portionSize: { type: String, default: "" },
+    serves: { type: Number, default: 1 },
   },
   { timestamps: true }
 );

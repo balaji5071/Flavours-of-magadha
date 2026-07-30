@@ -56,6 +56,8 @@ interface IDish {
   rating?: number;
   spiceLevels?: number[];
   customizations?: ICustomization[];
+  portionSize?: string;
+  serves?: number;
 }
 
 interface DishClientProps {
@@ -113,6 +115,8 @@ export default function DishClient({ dish, relatedItems }: DishClientProps) {
       selectedSpiceLevel: selectedSpice,
       selectedCustomizations: selectedAddons,
       image: dish.images?.[0] || "/images/default-dish.png",
+      portionSize: dish.portionSize,
+      serves: dish.serves,
     });
   };
 
