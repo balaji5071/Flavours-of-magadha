@@ -3,6 +3,9 @@ import GalleryClient from "./GalleryClient";
 import { connectToDatabase } from "@/lib/mongodb";
 import GalleryItem from "@/models/GalleryItem";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 export const metadata = {
   title: "Sensory Reels & Photo Gallery | Flavours of Magadha",
   description:

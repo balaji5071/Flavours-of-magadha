@@ -9,6 +9,9 @@ import DishCard from "@/components/DishCard";
 import { ArrowRight, Flame, Star, Sparkles, MessageCircle, ChevronLeft, ChevronRight, Share2, Compass } from "lucide-react";
 import Image from "next/image";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 interface CategoryItem {
   _id: string;
   name: string;
