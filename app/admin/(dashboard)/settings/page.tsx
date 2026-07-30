@@ -10,6 +10,8 @@ import {
   saveContactConfig,
   saveLocation,
   deleteLocation,
+  getAboutPageConfig,
+  saveAboutPageConfig,
 } from "@/lib/actions/admin";
 import {
   Settings,
@@ -27,6 +29,7 @@ import {
   Edit2,
   ShieldCheck,
   Sparkles,
+  FileText,
 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 
@@ -44,6 +47,8 @@ function AdminSettingsContent() {
   const [settings, setSettings] = useState<any>({});
   const [homepage, setHomepage] = useState<any>({});
   const [socialLinks, setSocialLinks] = useState<any>({});
+  const [aboutConfig, setAboutConfig] = useState<any>({});
+  const [uploadingAboutImage, setUploadingAboutImage] = useState<string | null>(null);
 
 
   const [contact, setContact] = useState<any>({});
@@ -264,7 +269,10 @@ function AdminSettingsContent() {
   const loadSettingsData = async () => {
     setLoading(true);
     try {
-      const res = await getAdminSettings();
+      const [res, aboutRes] = await Promise.all([
+        getAdminSettings(),
+        getAboutPageConfig(),
+      ]);
       if (res.success) {
         setSettings(res.settings || {});
         setHomepage(res.homepage || {});
@@ -274,11 +282,93 @@ function AdminSettingsContent() {
       } else {
         setErrorMsg(res.error || "Failed to load settings data");
       }
+      if (aboutRes.success) {
+        setAboutConfig(aboutRes.about || {});
+      }
     } catch (err: any) {
       console.error(err);
       setErrorMsg(err.message || "Failed to fetch settings database");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSaveAbout = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setSuccessMsg("");
+    setErrorMsg("");
+
+    try {
+      const res = await saveAboutPageConfig(aboutConfig);
+      if (res.success) {
+        setAboutConfig(res.about);
+        setSuccessMsg("About Page content updated successfully!");
+      } else {
+        setErrorMsg(res.error || "Failed to update About page settings");
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || "Error saving About page configurations");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAboutImageUpload = async (fieldPath: string, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      alert("Please upload a valid image file (PNG, JPG, WEBP, SVG, etc.).");
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      alert("Please upload an image smaller than 15MB.");
+      return;
+    }
+
+    setUploadingAboutImage(fieldPath);
+    try {
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onloadend = async () => {
+        const base64 = reader.result as string;
+        
+        // Update state immediately with base64 for instant preview
+        if (fieldPath.includes(".")) {
+          const [parent, child] = fieldPath.split(".");
+          setAboutConfig((prev: any) => ({
+            ...prev,
+            [parent]: {
+              ...(prev[parent] || {}),
+              [child]: base64,
+            },
+          }));
+        } else {
+          setAboutConfig((prev: any) => ({ ...prev, [fieldPath]: base64 }));
+        }
+
+        // Upload to server/Cloudinary for persistent URL
+        const res = await uploadImage(base64);
+        if (res.success && res.url) {
+          if (fieldPath.includes(".")) {
+            const [parent, child] = fieldPath.split(".");
+            setAboutConfig((prev: any) => ({
+              ...prev,
+              [parent]: {
+                ...(prev[parent] || {}),
+                [child]: res.url,
+              },
+            }));
+          } else {
+            setAboutConfig((prev: any) => ({ ...prev, [fieldPath]: res.url }));
+          }
+        }
+        setUploadingAboutImage(null);
+      };
+    } catch (err: any) {
+      console.error(err);
+      alert(err.message || "Failed to upload image");
+      setUploadingAboutImage(null);
     }
   };
 
@@ -485,6 +575,21 @@ function AdminSettingsContent() {
         >
           <Home size={16} />
           Homepage Content
+        </button>
+        <button
+          onClick={() => {
+            setActiveTab("about");
+            setSuccessMsg("");
+            setErrorMsg("");
+          }}
+          className={`flex items-center gap-2 px-4 py-2.5 font-bold text-sm border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+            activeTab === "about"
+              ? "border-gold-primary text-royal-purple"
+              : "border-transparent text-gray-500 hover:text-royal-purple hover:border-gray-300"
+          }`}
+        >
+          <FileText size={16} />
+          About Page Content
         </button>
         <button
           onClick={() => {
@@ -1369,6 +1474,466 @@ function AdminSettingsContent() {
             >
               {saving ? <RefreshCw className="animate-spin" size={16} /> : <Save size={16} />}
               {saving ? "Saving Homepage configs..." : "Save Page Content"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* ABOUT PAGE CONTENT PANEL */}
+      {activeTab === "about" && (
+        <form onSubmit={handleSaveAbout} className="bg-white rounded-xl border border-gray-150 p-6 shadow-sm space-y-6">
+          <div className="border-b border-gray-100 pb-3 flex justify-between items-center">
+            <div>
+              <h3 className="text-base font-bold text-royal-purple title-serif">About Page Editor</h3>
+              <p className="text-xs text-gray-500 mt-1">Full administrative control over titles, imagery, quality badges, narratives, founder quotes, and CTA copy on the About page.</p>
+            </div>
+            <button
+              type="submit"
+              disabled={saving}
+              className="btn-royal text-xs flex items-center gap-2 cursor-pointer py-2 px-4"
+            >
+              {saving ? <RefreshCw className="animate-spin" size={14} /> : <Save size={14} />}
+              {saving ? "Saving..." : "Save About Page"}
+            </button>
+          </div>
+
+          {/* 1. Hero & Title Section */}
+          <div className="border border-gray-100 rounded-xl p-5 space-y-4 bg-gray-50/50">
+            <h4 className="font-bold text-royal-purple text-xs uppercase tracking-wider border-b border-gray-200 pb-2">
+              1. Hero Title & Kitchen Artwork
+            </h4>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-royal-purple mb-1">
+                  Main Page Heading
+                </label>
+                <input
+                  type="text"
+                  value={aboutConfig.heading || ""}
+                  onChange={(e) => setAboutConfig({ ...aboutConfig, heading: e.target.value })}
+                  placeholder="e.g. Delicacies Just Like Home"
+                  className="w-full bg-white border border-gray-200 rounded-lg py-2 px-3 text-sm focus:outline-none focus:ring-1 focus:ring-gold-primary"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-royal-purple mb-1">
+                  Kitchen Artwork Image (PNG / JPG / WEBP / SVG)
+                </label>
+                <div className="flex gap-3 items-center mb-2">
+                  {aboutConfig.cookingIllustration && (
+                    <div className="w-12 h-12 rounded-lg border border-gold-primary/40 overflow-hidden bg-gray-900 shrink-0 relative">
+                      <img
+                        src={aboutConfig.cookingIllustration}
+                        alt="Kitchen Artwork Preview"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  )}
+                  <div className="flex-1">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => handleAboutImageUpload("cookingIllustration", e)}
+                      className="block w-full text-xs text-gray-500 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-royal-purple/10 file:text-royal-purple cursor-pointer"
+                    />
+                    {uploadingAboutImage === "cookingIllustration" && (
+                      <span className="text-[11px] text-gold-primary animate-pulse font-medium">Uploading image...</span>
+                    )}
+                  </div>
+                </div>
+                <input
+                  type="text"
+                  value={aboutConfig.cookingIllustration || ""}
+                  onChange={(e) => setAboutConfig({ ...aboutConfig, cookingIllustration: e.target.value })}
+                  placeholder="Image URL or Base64"
+                  className="w-full bg-white border border-gray-200 rounded-lg py-1.5 px-3 text-xs focus:outline-none focus:ring-1 focus:ring-gold-primary font-mono"
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className="block text-xs font-semibold text-royal-purple mb-1">
+                  Sub-heading Quote Text
+                </label>
+                <textarea
+                  rows={2}
+                  value={aboutConfig.subHeading || ""}
+                  onChange={(e) => setAboutConfig({ ...aboutConfig, subHeading: e.target.value })}
+                  className="w-full bg-white border border-gray-200 rounded-lg py-2 px-3 text-sm focus:outline-none focus:ring-1 focus:ring-gold-primary"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* 2. Promise Badges */}
+          <div className="border border-gray-100 rounded-xl p-5 space-y-4 bg-gray-50/50">
+            <h4 className="font-bold text-royal-purple text-xs uppercase tracking-wider border-b border-gray-200 pb-2">
+              2. Kitchen Promise Badges & Hero Caption
+            </h4>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* Badge 1 */}
+              <div className="p-3 bg-white rounded-lg border border-gray-200 space-y-2">
+                <span className="text-[10px] font-bold text-gold-primary uppercase">Badge 1</span>
+                <input
+                  type="text"
+                  value={aboutConfig.badge1Title || ""}
+                  onChange={(e) => setAboutConfig({ ...aboutConfig, badge1Title: e.target.value })}
+                  placeholder="Title (e.g. NO PALM OIL)"
+                  className="w-full bg-gray-50 border border-gray-200 rounded py-1 px-2 text-xs"
+                />
+                <input
+                  type="text"
+                  value={aboutConfig.badge1Sub || ""}
+                  onChange={(e) => setAboutConfig({ ...aboutConfig, badge1Sub: e.target.value })}
+                  placeholder="Subtitle"
+                  className="w-full bg-gray-50 border border-gray-200 rounded py-1 px-2 text-xs"
+                />
+              </div>
+              {/* Badge 2 */}
+              <div className="p-3 bg-white rounded-lg border border-gray-200 space-y-2">
+                <span className="text-[10px] font-bold text-gold-primary uppercase">Badge 2</span>
+                <input
+                  type="text"
+                  value={aboutConfig.badge2Title || ""}
+                  onChange={(e) => setAboutConfig({ ...aboutConfig, badge2Title: e.target.value })}
+                  placeholder="Title (e.g. NO MAIDA)"
+                  className="w-full bg-gray-50 border border-gray-200 rounded py-1 px-2 text-xs"
+                />
+                <input
+                  type="text"
+                  value={aboutConfig.badge2Sub || ""}
+                  onChange={(e) => setAboutConfig({ ...aboutConfig, badge2Sub: e.target.value })}
+                  placeholder="Subtitle"
+                  className="w-full bg-gray-50 border border-gray-200 rounded py-1 px-2 text-xs"
+                />
+              </div>
+              {/* Badge 3 */}
+              <div className="p-3 bg-white rounded-lg border border-gray-200 space-y-2">
+                <span className="text-[10px] font-bold text-gold-primary uppercase">Badge 3</span>
+                <input
+                  type="text"
+                  value={aboutConfig.badge3Title || ""}
+                  onChange={(e) => setAboutConfig({ ...aboutConfig, badge3Title: e.target.value })}
+                  placeholder="Title (e.g. NO PRESERVATIVES)"
+                  className="w-full bg-gray-50 border border-gray-200 rounded py-1 px-2 text-xs"
+                />
+                <input
+                  type="text"
+                  value={aboutConfig.badge3Sub || ""}
+                  onChange={(e) => setAboutConfig({ ...aboutConfig, badge3Sub: e.target.value })}
+                  placeholder="Subtitle"
+                  className="w-full bg-gray-50 border border-gray-200 rounded py-1 px-2 text-xs"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-royal-purple mb-1">
+                Hero Bottom Caption
+              </label>
+              <textarea
+                rows={2}
+                value={aboutConfig.captionText || ""}
+                onChange={(e) => setAboutConfig({ ...aboutConfig, captionText: e.target.value })}
+                className="w-full bg-white border border-gray-200 rounded-lg py-2 px-3 text-sm focus:outline-none focus:ring-1 focus:ring-gold-primary"
+              />
+            </div>
+          </div>
+
+          {/* 3. Clay Pot Dum Cooking Banner Showcase */}
+          <div className="border border-gray-100 rounded-xl p-5 space-y-4 bg-gray-50/50">
+            <h4 className="font-bold text-royal-purple text-xs uppercase tracking-wider border-b border-gray-200 pb-2">
+              3. Slow Cooked Handi Dum Showcase Banner
+            </h4>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-royal-purple mb-1">
+                  Banner Section Title
+                </label>
+                <input
+                  type="text"
+                  value={aboutConfig.bannerTitle || ""}
+                  onChange={(e) => setAboutConfig({ ...aboutConfig, bannerTitle: e.target.value })}
+                  placeholder="e.g. Clay Pot Dum Cooking – to go back in time"
+                  className="w-full bg-white border border-gray-200 rounded-lg py-2 px-3 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-royal-purple mb-1">
+                  Overlay Badge Subtitle
+                </label>
+                <input
+                  type="text"
+                  value={aboutConfig.bannerSubTitle || ""}
+                  onChange={(e) => setAboutConfig({ ...aboutConfig, bannerSubTitle: e.target.value })}
+                  placeholder="e.g. Sealed with Wheat Dough & Slow Woodfire"
+                  className="w-full bg-white border border-gray-200 rounded-lg py-2 px-3 text-sm"
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className="block text-xs font-semibold text-royal-purple mb-1">
+                  Banner Image (PNG / JPG / WEBP / SVG)
+                </label>
+                <div className="flex gap-3 items-center mb-2">
+                  {aboutConfig.bannerImage && (
+                    <div className="w-24 h-12 rounded-lg border border-gold-primary/40 overflow-hidden bg-gray-900 shrink-0 relative">
+                      <img
+                        src={aboutConfig.bannerImage}
+                        alt="Banner Preview"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  )}
+                  <div className="flex-1">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => handleAboutImageUpload("bannerImage", e)}
+                      className="block w-full text-xs text-gray-500 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-royal-purple/10 file:text-royal-purple cursor-pointer"
+                    />
+                    {uploadingAboutImage === "bannerImage" && (
+                      <span className="text-[11px] text-gold-primary animate-pulse font-medium">Uploading banner...</span>
+                    )}
+                  </div>
+                </div>
+                <input
+                  type="text"
+                  value={aboutConfig.bannerImage || ""}
+                  onChange={(e) => setAboutConfig({ ...aboutConfig, bannerImage: e.target.value })}
+                  placeholder="Banner Image URL or Base64"
+                  className="w-full bg-white border border-gray-200 rounded-lg py-1.5 px-3 text-xs font-mono"
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className="block text-xs font-semibold text-royal-purple mb-1">
+                  Narrative Text Below Banner
+                </label>
+                <textarea
+                  rows={2}
+                  value={aboutConfig.bannerNarrative || ""}
+                  onChange={(e) => setAboutConfig({ ...aboutConfig, bannerNarrative: e.target.value })}
+                  className="w-full bg-white border border-gray-200 rounded-lg py-2 px-3 text-sm"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* 4. Why We Do This */}
+          <div className="border border-gray-100 rounded-xl p-5 space-y-4 bg-gray-50/50">
+            <h4 className="font-bold text-royal-purple text-xs uppercase tracking-wider border-b border-gray-200 pb-2">
+              4. "Why We Do This" Section
+            </h4>
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-royal-purple mb-1">
+                  Section Title
+                </label>
+                <input
+                  type="text"
+                  value={aboutConfig.whyWeDoThisTitle || ""}
+                  onChange={(e) => setAboutConfig({ ...aboutConfig, whyWeDoThisTitle: e.target.value })}
+                  placeholder="e.g. Why We Do This"
+                  className="w-full bg-white border border-gray-200 rounded-lg py-2 px-3 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-royal-purple mb-1">
+                  Heartfelt Narrative
+                </label>
+                <textarea
+                  rows={3}
+                  value={aboutConfig.whyWeDoThisContent || ""}
+                  onChange={(e) => setAboutConfig({ ...aboutConfig, whyWeDoThisContent: e.target.value })}
+                  className="w-full bg-white border border-gray-200 rounded-lg py-2 px-3 text-sm"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* 5. Mission & Vision */}
+          <div className="border border-gray-100 rounded-xl p-5 space-y-4 bg-gray-50/50">
+            <h4 className="font-bold text-royal-purple text-xs uppercase tracking-wider border-b border-gray-200 pb-2">
+              5. Mission & Vision Cards
+            </h4>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-3 bg-white rounded-lg border border-gray-200 space-y-2">
+                <span className="text-[10px] font-bold text-gold-primary uppercase">Our Mission</span>
+                <input
+                  type="text"
+                  value={aboutConfig.mission?.title || ""}
+                  onChange={(e) => setAboutConfig({ ...aboutConfig, mission: { ...(aboutConfig.mission || {}), title: e.target.value } })}
+                  placeholder="Mission Title"
+                  className="w-full bg-gray-50 border border-gray-200 rounded py-1 px-2 text-xs"
+                />
+                <textarea
+                  rows={2}
+                  value={aboutConfig.mission?.description || ""}
+                  onChange={(e) => setAboutConfig({ ...aboutConfig, mission: { ...(aboutConfig.mission || {}), description: e.target.value } })}
+                  placeholder="Mission Description"
+                  className="w-full bg-gray-50 border border-gray-200 rounded py-1 px-2 text-xs"
+                />
+              </div>
+
+              <div className="p-3 bg-white rounded-lg border border-gray-200 space-y-2">
+                <span className="text-[10px] font-bold text-gold-primary uppercase">Royal Vision</span>
+                <input
+                  type="text"
+                  value={aboutConfig.vision?.title || ""}
+                  onChange={(e) => setAboutConfig({ ...aboutConfig, vision: { ...(aboutConfig.vision || {}), title: e.target.value } })}
+                  placeholder="Vision Title"
+                  className="w-full bg-gray-50 border border-gray-200 rounded py-1 px-2 text-xs"
+                />
+                <textarea
+                  rows={2}
+                  value={aboutConfig.vision?.description || ""}
+                  onChange={(e) => setAboutConfig({ ...aboutConfig, vision: { ...(aboutConfig.vision || {}), description: e.target.value } })}
+                  placeholder="Vision Description"
+                  className="w-full bg-gray-50 border border-gray-200 rounded py-1 px-2 text-xs"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* 6. Founder Spotlight */}
+          <div className="border border-gray-100 rounded-xl p-5 space-y-4 bg-gray-50/50">
+            <h4 className="font-bold text-royal-purple text-xs uppercase tracking-wider border-b border-gray-200 pb-2">
+              6. Founder & Patron Spotlight
+            </h4>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-royal-purple mb-1">
+                  Founder Name
+                </label>
+                <input
+                  type="text"
+                  value={aboutConfig.founder?.name || ""}
+                  onChange={(e) => setAboutConfig({ ...aboutConfig, founder: { ...(aboutConfig.founder || {}), name: e.target.value } })}
+                  placeholder="e.g. Maharaj Kumar"
+                  className="w-full bg-white border border-gray-200 rounded-lg py-2 px-3 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-royal-purple mb-1">
+                  Founder Role
+                </label>
+                <input
+                  type="text"
+                  value={aboutConfig.founder?.role || ""}
+                  onChange={(e) => setAboutConfig({ ...aboutConfig, founder: { ...(aboutConfig.founder || {}), role: e.target.value } })}
+                  placeholder="e.g. Founder & Master Patron"
+                  className="w-full bg-white border border-gray-200 rounded-lg py-2 px-3 text-sm"
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className="block text-xs font-semibold text-royal-purple mb-1">
+                  Founder Photo (PNG / JPG)
+                </label>
+                <div className="flex gap-2 items-center mb-1">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => handleAboutImageUpload("founder.photo", e)}
+                    className="block w-full text-xs text-gray-500 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-royal-purple/10 file:text-royal-purple cursor-pointer"
+                  />
+                  {uploadingAboutImage === "founder.photo" && (
+                    <span className="text-xs text-gold-primary animate-pulse font-medium">Uploading...</span>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  value={aboutConfig.founder?.photo || ""}
+                  onChange={(e) => setAboutConfig({ ...aboutConfig, founder: { ...(aboutConfig.founder || {}), photo: e.target.value } })}
+                  placeholder="Photo URL"
+                  className="w-full bg-white border border-gray-200 rounded-lg py-1.5 px-3 text-xs"
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className="block text-xs font-semibold text-royal-purple mb-1">
+                  Founder Quote
+                </label>
+                <textarea
+                  rows={2}
+                  value={aboutConfig.founder?.quote || ""}
+                  onChange={(e) => setAboutConfig({ ...aboutConfig, founder: { ...(aboutConfig.founder || {}), quote: e.target.value } })}
+                  className="w-full bg-white border border-gray-200 rounded-lg py-2 px-3 text-sm"
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className="block text-xs font-semibold text-royal-purple mb-1">
+                  Founder Bio
+                </label>
+                <textarea
+                  rows={2}
+                  value={aboutConfig.founder?.bio || ""}
+                  onChange={(e) => setAboutConfig({ ...aboutConfig, founder: { ...(aboutConfig.founder || {}), bio: e.target.value } })}
+                  className="w-full bg-white border border-gray-200 rounded-lg py-2 px-3 text-sm"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* 7. Call To Action Banner */}
+          <div className="border border-gray-100 rounded-xl p-5 space-y-4 bg-gray-50/50">
+            <h4 className="font-bold text-royal-purple text-xs uppercase tracking-wider border-b border-gray-200 pb-2">
+              7. Bottom Call To Action (CTA)
+            </h4>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-royal-purple mb-1">
+                  CTA Title
+                </label>
+                <input
+                  type="text"
+                  value={aboutConfig.cta?.title || ""}
+                  onChange={(e) => setAboutConfig({ ...aboutConfig, cta: { ...(aboutConfig.cta || {}), title: e.target.value } })}
+                  placeholder="e.g. Experience Royal Flavours Today"
+                  className="w-full bg-white border border-gray-200 rounded-lg py-2 px-3 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-royal-purple mb-1">
+                  CTA Subtitle
+                </label>
+                <input
+                  type="text"
+                  value={aboutConfig.cta?.subtitle || ""}
+                  onChange={(e) => setAboutConfig({ ...aboutConfig, cta: { ...(aboutConfig.cta || {}), subtitle: e.target.value } })}
+                  placeholder="Subtitle"
+                  className="w-full bg-white border border-gray-200 rounded-lg py-2 px-3 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-royal-purple mb-1">
+                  Button Text
+                </label>
+                <input
+                  type="text"
+                  value={aboutConfig.cta?.buttonText || ""}
+                  onChange={(e) => setAboutConfig({ ...aboutConfig, cta: { ...(aboutConfig.cta || {}), buttonText: e.target.value } })}
+                  placeholder="e.g. Explore Menu"
+                  className="w-full bg-white border border-gray-200 rounded-lg py-2 px-3 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-royal-purple mb-1">
+                  Button Link
+                </label>
+                <input
+                  type="text"
+                  value={aboutConfig.cta?.buttonLink || ""}
+                  onChange={(e) => setAboutConfig({ ...aboutConfig, cta: { ...(aboutConfig.cta || {}), buttonLink: e.target.value } })}
+                  placeholder="e.g. /menu"
+                  className="w-full bg-white border border-gray-200 rounded-lg py-2 px-3 text-sm"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-4 border-t border-gray-100 flex justify-end">
+            <button
+              type="submit"
+              disabled={saving}
+              className="btn-royal text-sm flex items-center gap-2 cursor-pointer"
+            >
+              {saving ? <RefreshCw className="animate-spin" size={16} /> : <Save size={16} />}
+              {saving ? "Saving About Settings..." : "Save About Page Content"}
             </button>
           </div>
         </form>

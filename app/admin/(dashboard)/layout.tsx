@@ -15,6 +15,7 @@ import {
   Loader2,
   Ticket,
   Film,
+  ShieldCheck,
 } from "lucide-react";
 
 export default function AdminDashboardLayout({
@@ -65,33 +66,62 @@ export default function AdminDashboardLayout({
     }
   };
 
-  const navItems = [
+  const userRole = (adminUser?.role || "staff").toLowerCase();
+
+  const allNavItems = [
     {
       name: "Dashboard",
       href: "/admin",
       icon: LayoutDashboard,
+      roles: ["admin", "manager", "editor", "staff"],
     },
     {
       name: "Menu Management",
       href: "/admin/menu",
       icon: Utensils,
+      roles: ["admin", "manager", "editor", "staff"],
     },
     {
       name: "Coupon Management",
       href: "/admin/coupons",
       icon: Ticket,
+      roles: ["admin", "manager"],
     },
     {
       name: "Reels & Gallery",
       href: "/admin/gallery",
       icon: Film,
+      roles: ["admin", "manager", "editor"],
+    },
+    {
+      name: "Team & Roles",
+      href: "/admin/users",
+      icon: ShieldCheck,
+      roles: ["admin"],
     },
     {
       name: "Settings & Content",
       href: "/admin/settings",
       icon: Settings,
+      roles: ["admin", "editor"],
     },
   ];
+
+  const navItems = allNavItems.filter((item) => item.roles.includes(userRole));
+
+  const getRoleBadgeStyle = (role: string) => {
+    switch (role.toLowerCase()) {
+      case "admin":
+        return "bg-amber-500/20 text-amber-300 border-amber-500/40";
+      case "manager":
+        return "bg-emerald-500/20 text-emerald-300 border-emerald-500/40";
+      case "editor":
+        return "bg-purple-500/20 text-purple-300 border-purple-500/40";
+      case "staff":
+      default:
+        return "bg-blue-500/20 text-blue-300 border-blue-500/40";
+    }
+  };
 
   if (loading) {
     return (
@@ -129,7 +159,7 @@ export default function AdminDashboardLayout({
                 href={item.href}
                 className={`flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-all ${
                   isActive
-                    ? "bg-gold-primary text-royal-purple shadow-lg"
+                    ? "bg-gold-primary text-royal-purple shadow-lg font-bold"
                     : "text-gray-300 hover:bg-royal-purple-light hover:text-white"
                 }`}
               >
@@ -142,17 +172,17 @@ export default function AdminDashboardLayout({
 
         {/* Footer Profile & Logout */}
         <div className="p-4 border-t border-gold-accent/10 space-y-3">
-          <div className="flex items-center gap-3 px-3 py-2 rounded-lg bg-royal-purple-light/50">
-            <div className="w-8 h-8 rounded-full bg-gold-primary flex items-center justify-center text-royal-purple font-bold">
+          <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-royal-purple-light/60 border border-white/5">
+            <div className="w-8 h-8 rounded-full bg-gold-primary flex items-center justify-center text-royal-purple font-bold shrink-0">
               <User size={16} />
             </div>
-            <div className="overflow-hidden">
-              <p className="text-xs font-semibold text-white truncate">
+            <div className="overflow-hidden flex-1">
+              <p className="text-xs font-bold text-white truncate">
                 {adminUser?.name || "Administrator"}
               </p>
-              <p className="text-[10px] text-gold-primary tracking-wide uppercase">
-                {adminUser?.role || "Staff"}
-              </p>
+              <span className={`inline-block text-[9px] px-1.5 py-0.5 rounded border uppercase font-bold tracking-wider mt-0.5 ${getRoleBadgeStyle(userRole)}`}>
+                {userRole}
+              </span>
             </div>
           </div>
 

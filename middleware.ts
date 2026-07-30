@@ -2,13 +2,13 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { jwtVerify } from "jose";
 
-const JWT_SECRET = process.env.JWT_SECRET as string;
-if (!JWT_SECRET) {
-  throw new Error("JWT_SECRET is not defined in environment variables");
+function getSecretKey() {
+  const jwtSecret = process.env.JWT_SECRET;
+  if (!jwtSecret) {
+    throw new Error("JWT_SECRET is not defined in environment variables inside .env.local");
+  }
+  return new TextEncoder().encode(jwtSecret);
 }
-
-// Convert JWT_SECRET to Uint8Array for jose
-const secretKey = new TextEncoder().encode(JWT_SECRET);
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
@@ -31,11 +31,12 @@ export async function middleware(req: NextRequest) {
 
     try {
       // Verify JWT using 'jose' since 'jsonwebtoken' relies on Node.js APIs not fully available in edge middleware
-      const { payload } = await jwtVerify(token, secretKey);
+      const { payload } = await jwtVerify(token, getSecretKey());
       
       const role = payload.role as string;
+      const ALLOWED_ADMIN_ROLES = ["admin", "manager", "editor", "staff"];
       
-      if (role !== "admin" && role !== "staff") {
+      if (!ALLOWED_ADMIN_ROLES.includes(role)) {
         // Redirect to homepage if authenticated but not authorized
         return NextResponse.redirect(new URL("/", req.url));
       }
@@ -58,10 +59,11 @@ export async function middleware(req: NextRequest) {
     }
 
     try {
-      const { payload } = await jwtVerify(token, secretKey);
+      const { payload } = await jwtVerify(token, getSecretKey());
       const role = payload.role as string;
+      const ALLOWED_ADMIN_ROLES = ["admin", "manager", "editor", "staff"];
 
-      if (role !== "admin" && role !== "staff") {
+      if (!ALLOWED_ADMIN_ROLES.includes(role)) {
         return NextResponse.json({ error: "Forbidden access" }, { status: 403 });
       }
 
