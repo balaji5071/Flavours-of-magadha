@@ -1,6 +1,7 @@
 "use server";
 
 import { cookies } from "next/headers";
+import { revalidatePath } from "next/cache";
 import { jwtVerify } from "jose";
 import { connectToDatabase } from "@/lib/mongodb";
 import MenuItem from "@/models/MenuItem";
@@ -163,6 +164,8 @@ export async function saveCategory(categoryData: {
       category = category.toObject();
     }
 
+    revalidatePath("/menu");
+    revalidatePath("/");
     return { success: true, category: JSON.parse(JSON.stringify(category)) };
   } catch (error: any) {
     console.error("Error saving category:", error);
@@ -185,6 +188,8 @@ export async function deleteCategory(id: string) {
     }
 
     await MenuCategoryModel.findByIdAndDelete(id);
+    revalidatePath("/menu");
+    revalidatePath("/");
     return { success: true };
   } catch (error: any) {
     console.error("Error deleting category:", error);
@@ -267,6 +272,8 @@ export async function saveMenuItem(menuItemData: {
       menuItem = menuItem.toObject();
     }
 
+    revalidatePath("/menu");
+    revalidatePath("/");
     return { success: true, menuItem: JSON.parse(JSON.stringify(menuItem)) };
   } catch (error: any) {
     console.error("Error saving menu item:", error);
@@ -280,6 +287,8 @@ export async function deleteMenuItem(id: string) {
     await verifyAdminSession();
     await connectToDatabase();
     await MenuItem.findByIdAndDelete(id);
+    revalidatePath("/menu");
+    revalidatePath("/");
     return { success: true };
   } catch (error: any) {
     console.error("Error deleting menu item:", error);

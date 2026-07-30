@@ -186,7 +186,18 @@ export default function MenuClient({ initialCategories, initialItems }: MenuClie
   // Filter Items
   const filteredItems = useMemo(() => {
     return initialItems.filter((item) => {
-      const matchesCategory = !selectedCategory || item.category === selectedCategory._id;
+      const itemCatStr = item.category?.toString().toLowerCase() || "";
+      const selectedCatIdStr = selectedCategory?._id?.toString().toLowerCase() || "";
+      const selectedCatNameStr = selectedCategory?.name?.toLowerCase() || "";
+      const selectedCatSlugStr = selectedCategory?.slug?.toLowerCase() || "";
+
+      const matchesCategory =
+        !selectedCategory ||
+        itemCatStr === selectedCatIdStr ||
+        itemCatStr === selectedCatNameStr ||
+        itemCatStr === selectedCatSlugStr ||
+        (item.categoryName && item.categoryName.toLowerCase() === selectedCatNameStr);
+
       const matchesDiet = dietFilter === "all" || item.vegNonVeg === dietFilter;
       const matchesSearch =
         !searchQuery ||

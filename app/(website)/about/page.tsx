@@ -21,6 +21,9 @@ import {
   FlaskConical,
 } from "lucide-react";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 export const metadata: Metadata = {
   title: "Our Story | Flavours of Magadh",
   description:
