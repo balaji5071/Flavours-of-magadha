@@ -3,13 +3,17 @@ import { connectToDatabase } from "@/lib/mongodb";
 import Coupon from "@/models/Coupon";
 import { getUserFromRequest } from "@/lib/auth";
 
-// Public/Admin: Get all coupons
-export async function GET() {
+// Public/Admin: Get coupons (returns active coupons for public, all for admin)
+export async function GET(req: NextRequest) {
   try {
     await connectToDatabase();
     
-    // Fetch all coupons
-    const coupons = await Coupon.find({}).sort({ createdAt: -1 }).lean();
+    const payload = getUserFromRequest(req);
+    const isAdmin = payload && payload.role === "admin";
+
+    const filter = isAdmin ? {} : { active: true };
+    const coupons = await Coupon.find(filter).sort({ createdAt: -1 }).lean();
+    
     return NextResponse.json(coupons);
   } catch (error) {
     console.error("Failed to fetch coupons:", error);
@@ -26,7 +30,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { code, type, value, minOrderAmount, description, active } = body;
+    const { code, type, value, minOrderAmount, applicableCategories, description, active } = body;
 
     if (!code || !type || value === undefined) {
       return NextResponse.json({ error: "Code, type and value are required" }, { status: 400 });
@@ -46,6 +50,7 @@ export async function POST(req: NextRequest) {
       type,
       value,
       minOrderAmount: minOrderAmount || 0,
+      applicableCategories: Array.isArray(applicableCategories) && applicableCategories.length > 0 ? applicableCategories : ["all"],
       description: description || "",
       active: active !== undefined ? active : true,
     });

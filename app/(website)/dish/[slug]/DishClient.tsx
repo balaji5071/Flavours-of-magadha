@@ -107,6 +107,7 @@ export default function DishClient({ dish, relatedItems }: DishClientProps) {
   const handleAddToCart = () => {
     addItem({
       menuItemId: dish._id,
+      category: dish.category?._id,
       name: dish.name,
       price: dish.price,
       qty: localQty,

@@ -15,7 +15,7 @@ export async function PUT(req: NextRequest, { params }: { params: Params }) {
 
     const { id } = await params;
     const body = await req.json();
-    const { code, type, value, minOrderAmount, description, active } = body;
+    const { code, type, value, minOrderAmount, applicableCategories, description, active } = body;
 
     await connectToDatabase();
 
@@ -37,6 +37,9 @@ export async function PUT(req: NextRequest, { params }: { params: Params }) {
     if (type) coupon.type = type;
     if (value !== undefined) coupon.value = value;
     if (minOrderAmount !== undefined) coupon.minOrderAmount = minOrderAmount;
+    if (applicableCategories !== undefined) {
+      coupon.applicableCategories = Array.isArray(applicableCategories) && applicableCategories.length > 0 ? applicableCategories : ["all"];
+    }
     if (description !== undefined) coupon.description = description;
     if (active !== undefined) coupon.active = active;
 

@@ -94,7 +94,7 @@ export default function MenuClient({ initialCategories, initialItems }: MenuClie
   const [checkoutName, setCheckoutName] = useState("");
   const [checkoutPhone, setCheckoutPhone] = useState("");
   const [checkoutAddress, setCheckoutAddress] = useState("");
-  const [orderType, setOrderType] = useState<"delivery" | "dine-in" | "takeaway">("delivery");
+  const [orderType, setOrderType] = useState<"delivery" | "takeaway">("delivery");
   const [tableNumber, setTableNumber] = useState("");
 
   const searchParams = useSearchParams();
@@ -219,6 +219,7 @@ export default function MenuClient({ initialCategories, initialItems }: MenuClie
       // Add directly
       addItem({
         menuItemId: item._id,
+        category: item.category,
         name: item.name,
         price: item.price,
         qty: 1,
@@ -238,6 +239,7 @@ export default function MenuClient({ initialCategories, initialItems }: MenuClie
 
     addItem({
       menuItemId: selectedItemForCustomization._id,
+      category: selectedItemForCustomization.category,
       name: selectedItemForCustomization.name,
       price: selectedItemForCustomization.price,
       qty: 1,
@@ -286,14 +288,23 @@ export default function MenuClient({ initialCategories, initialItems }: MenuClie
     const delivery = orderType === "delivery" ? (settings.deliveryCharges ?? 40) : 0;
     const total = sub + tax + delivery;
 
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    const hours = String(now.getHours()).padStart(2, "0");
+    const minutes = String(now.getMinutes()).padStart(2, "0");
+    const seconds = String(now.getSeconds()).padStart(2, "0");
+    const random = String(Math.floor(10 + Math.random() * 90)).padStart(2, "0");
+    const orderId16Digit = `${year}${month}${day}${hours}${minutes}${seconds}${random}`;
+
     // Compose Whatsapp Message
-    let orderDetails = `*🔱 NEW ORDER - ${settings.orderPrefix || "MHD-"}${Math.floor(1000 + Math.random() * 9000)}*\n\n`;
+    let orderDetails = `*🔱 NEW ORDER - ${settings.orderPrefix || "MHD-"}${orderId16Digit}*\n\n`;
     orderDetails += `*Customer Details:*\n`;
     orderDetails += `• Name: ${checkoutName}\n`;
     if (checkoutPhone) orderDetails += `• Phone: ${checkoutPhone}\n`;
     orderDetails += `• Order Type: ${orderType.toUpperCase()}\n`;
-    if (orderType === "dine-in") orderDetails += `• Table Number: ${tableNumber}\n`;
-    else orderDetails += `• Address: ${checkoutAddress}\n`;
+    if (checkoutAddress) orderDetails += `• ${orderType === "delivery" ? "Address" : "Pickup Notes"}: ${checkoutAddress}\n`;
 
     orderDetails += `\n*Items Ordered:*\n`;
     cartItems.forEach((item) => {
@@ -654,8 +665,8 @@ export default function MenuClient({ initialCategories, initialItems }: MenuClie
                 <label className="block text-xs font-bold text-royal-purple uppercase tracking-wider">
                   Order Type
                 </label>
-                <div className="grid grid-cols-3 gap-2 bg-gray-50 p-1 border border-gray-150 rounded-xl">
-                  {(["delivery", "takeaway", "dine-in"] as const).map((type) => (
+                <div className="grid grid-cols-2 gap-2 bg-gray-50 p-1 border border-gray-150 rounded-xl">
+                  {(["delivery", "takeaway"] as const).map((type) => (
                     <button
                       type="button"
                       key={type}
@@ -666,7 +677,7 @@ export default function MenuClient({ initialCategories, initialItems }: MenuClie
                           : "text-text-muted hover:text-royal-purple"
                       }`}
                     >
-                      {type === "dine-in" ? "Dine-in" : type}
+                      {type}
                     </button>
                   ))}
                 </div>
@@ -701,22 +712,6 @@ export default function MenuClient({ initialCategories, initialItems }: MenuClie
                 />
               </div>
 
-              {/* Delivery Address / Dine-in Table number */}
-              {orderType === "dine-in" ? (
-                <div className="space-y-1">
-                  <label className="block text-xs font-bold text-royal-purple uppercase tracking-wider">
-                    Dine-in Table Number
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={tableNumber}
-                    onChange={(e) => setTableNumber(e.target.value)}
-                    placeholder="e.g. Table 05"
-                    className="w-full bg-gray-50 border border-gray-200 rounded-xl py-2.5 px-3.5 text-xs focus:outline-none focus:ring-1 focus:ring-gold-primary focus:bg-white"
-                  />
-                </div>
-              ) : (
                 <div className="space-y-1">
                   <label className="block text-xs font-bold text-royal-purple uppercase tracking-wider">
                     {orderType === "delivery" ? "Delivery Address" : "Takeaway Notes"}
@@ -730,7 +725,6 @@ export default function MenuClient({ initialCategories, initialItems }: MenuClie
                     className="w-full bg-gray-50 border border-gray-200 rounded-xl py-2.5 px-3.5 text-xs focus:outline-none focus:ring-1 focus:ring-gold-primary focus:bg-white"
                   />
                 </div>
-              )}
             </div>
 
             {/* Actions */}

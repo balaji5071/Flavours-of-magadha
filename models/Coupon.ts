@@ -5,6 +5,7 @@ export interface ICoupon extends Document {
   type: "flat" | "percentage";
   value: number;
   minOrderAmount: number;
+  applicableCategories?: string[]; // Array of category IDs, slugs, or ["all"]
   description?: string;
   active: boolean;
   createdAt: Date;
@@ -37,6 +38,10 @@ const CouponSchema: Schema<ICoupon> = new Schema(
       required: true, 
       default: 0, 
       min: 0 
+    },
+    applicableCategories: {
+      type: [String],
+      default: ["all"],
     },
     description: { 
       type: String, 

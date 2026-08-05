@@ -9,7 +9,9 @@ import {
   Loader2, 
   X, 
   Check, 
-  AlertCircle
+  AlertCircle,
+  Tag,
+  Layers
 } from "lucide-react";
 
 interface ICoupon {
@@ -18,13 +20,21 @@ interface ICoupon {
   type: "flat" | "percentage";
   value: number;
   minOrderAmount: number;
+  applicableCategories?: string[];
   description?: string;
   active: boolean;
   createdAt: string;
 }
 
+interface ICategory {
+  _id: string;
+  name: string;
+  slug: string;
+}
+
 export default function AdminCouponsPage() {
   const [coupons, setCoupons] = useState<ICoupon[]>([]);
+  const [categories, setCategories] = useState<ICategory[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -35,20 +45,37 @@ export default function AdminCouponsPage() {
   const [currentId, setCurrentId] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  // Category Selection Type in Modal: "all" | "custom"
+  const [categorySelectionMode, setCategorySelectionMode] = useState<"all" | "custom">("all");
+
   // Form State
   const [form, setForm] = useState({
     code: "",
     type: "percentage" as "flat" | "percentage",
     value: 0,
     minOrderAmount: 0,
+    applicableCategories: ["all"] as string[],
     description: "",
     active: true,
   });
 
-  // Load coupons on mount
+  // Load coupons and categories on mount
   useEffect(() => {
     fetchCoupons();
+    fetchCategories();
   }, []);
+
+  async function fetchCategories() {
+    try {
+      const res = await fetch("/api/categories");
+      if (res.ok) {
+        const data = await res.json();
+        setCategories(data);
+      }
+    } catch (err) {
+      console.error("Failed to load categories", err);
+    }
+  }
 
   async function fetchCoupons() {
     setLoading(true);
@@ -76,9 +103,11 @@ export default function AdminCouponsPage() {
       type: "percentage",
       value: 10,
       minOrderAmount: 300,
+      applicableCategories: ["all"],
       description: "",
       active: true,
     });
+    setCategorySelectionMode("all");
     setModalMode("create");
     setCurrentId("");
     setError("");
@@ -88,19 +117,41 @@ export default function AdminCouponsPage() {
 
   // Open modal for editing a coupon
   const handleOpenEdit = (coupon: ICoupon) => {
+    const cats = coupon.applicableCategories && coupon.applicableCategories.length > 0 ? coupon.applicableCategories : ["all"];
+    const isAll = cats.includes("all");
+
     setForm({
       code: coupon.code,
       type: coupon.type,
       value: coupon.value,
       minOrderAmount: coupon.minOrderAmount,
+      applicableCategories: cats,
       description: coupon.description || "",
       active: coupon.active,
     });
+    setCategorySelectionMode(isAll ? "all" : "custom");
     setModalMode("edit");
     setCurrentId(coupon._id);
     setError("");
     setSuccess("");
     setShowModal(true);
+  };
+
+  // Category Checkbox Toggle
+  const toggleCategorySelect = (catId: string) => {
+    let current = form.applicableCategories.filter((c) => c !== "all");
+    if (current.includes(catId)) {
+      current = current.filter((c) => c !== catId);
+    } else {
+      current.push(catId);
+    }
+
+    if (current.length === 0) {
+      setForm({ ...form, applicableCategories: ["all"] });
+      setCategorySelectionMode("all");
+    } else {
+      setForm({ ...form, applicableCategories: current });
+    }
   };
 
   // Submit create or edit form
@@ -116,6 +167,10 @@ export default function AdminCouponsPage() {
       return;
     }
 
+    const payloadCategories = categorySelectionMode === "all" || form.applicableCategories.length === 0
+      ? ["all"]
+      : form.applicableCategories.filter((c) => c !== "all");
+
     try {
       const url = modalMode === "create" ? "/api/coupons" : `/api/coupons/${currentId}`;
       const method = modalMode === "create" ? "POST" : "PUT";
@@ -126,6 +181,7 @@ export default function AdminCouponsPage() {
         body: JSON.stringify({
           ...form,
           code: form.code.toUpperCase().trim(),
+          applicableCategories: payloadCategories,
         }),
       });
 
@@ -188,16 +244,52 @@ export default function AdminCouponsPage() {
     }
   };
 
+  // Helper to render Category names tag
+  const getCategoryNamesTag = (applicableCategories?: string[]) => {
+    if (!applicableCategories || applicableCategories.length === 0 || applicableCategories.includes("all")) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
+          <Layers size={10} /> All Categories
+        </span>
+      );
+    }
+
+    const matchedNames = categories
+      .filter((cat) => applicableCategories.includes(cat._id) || applicableCategories.includes(cat.slug))
+      .map((cat) => cat.name);
+
+    if (matchedNames.length === 0) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+          <Tag size={10} /> {applicableCategories.length} Category Rules
+        </span>
+      );
+    }
+
+    return (
+      <div className="flex flex-wrap gap-1">
+        {matchedNames.map((name) => (
+          <span
+            key={name}
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200"
+          >
+            <Tag size={9} /> {name}
+          </span>
+        ))}
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-6">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-gray-200 pb-5">
         <div>
           <h1 className="title-serif text-2xl font-bold text-royal-purple flex items-center gap-2">
-            <Ticket className="text-gold-primary h-6 w-6" /> Coupon Management
+            <Ticket className="text-gold-primary h-6 w-6" /> Category-Wise Coupon Management
           </h1>
           <p className="text-sm text-text-muted mt-1 font-light">
-            Create discount rules and order conditions for customers.
+            Create discount rules and control category-wise or store-wide coupon eligibility.
           </p>
         </div>
         <button
@@ -231,7 +323,7 @@ export default function AdminCouponsPage() {
           <Ticket className="h-12 w-12 text-gray-300 mx-auto mb-3" />
           <h3 className="font-serif text-lg font-bold text-royal-purple">No Coupons Found</h3>
           <p className="text-xs text-text-muted mt-1 max-w-sm mx-auto font-light">
-            You haven't created any coupons yet. Get started by clicking "Create Coupon".
+            You haven't created any coupons yet. Click "Create Coupon" to add discount rules.
           </p>
         </div>
       ) : (
@@ -243,7 +335,8 @@ export default function AdminCouponsPage() {
                   <th className="p-4">Code</th>
                   <th className="p-4">Type</th>
                   <th className="p-4">Discount Value</th>
-                  <th className="p-4">Min Order Condition</th>
+                  <th className="p-4">Category Scope</th>
+                  <th className="p-4">Min Order</th>
                   <th className="p-4">Description</th>
                   <th className="p-4 text-center">Status</th>
                   <th className="p-4 text-right">Actions</th>
@@ -260,6 +353,9 @@ export default function AdminCouponsPage() {
                     </td>
                     <td className="p-4 text-sm font-serif font-bold text-royal-purple">
                       {coupon.type === "flat" ? `₹${coupon.value}` : `${coupon.value}%`}
+                    </td>
+                    <td className="p-4">
+                      {getCategoryNamesTag(coupon.applicableCategories)}
                     </td>
                     <td className="p-4 font-semibold text-gold-primary">
                       {coupon.minOrderAmount > 0 ? `₹${coupon.minOrderAmount}` : "None"}
@@ -284,14 +380,14 @@ export default function AdminCouponsPage() {
                         <button
                           onClick={() => handleOpenEdit(coupon)}
                           className="h-8 w-8 rounded-lg border border-gray-200 hover:border-gold-primary hover:text-gold-primary text-royal-purple flex items-center justify-center transition-all cursor-pointer"
-                          title="Edit"
+                          title="Edit Rule"
                         >
                           <Edit2 size={13} />
                         </button>
                         <button
                           onClick={() => handleDelete(coupon._id, coupon.code)}
                           className="h-8 w-8 rounded-lg border border-gray-200 hover:border-red-500 hover:text-red-500 text-gray-500 flex items-center justify-center transition-all cursor-pointer"
-                          title="Delete"
+                          title="Delete Coupon"
                         >
                           <Trash2 size={13} />
                         </button>
@@ -305,7 +401,7 @@ export default function AdminCouponsPage() {
         </div>
       )}
 
-      {/* CREATE/EDIT MODAL */}
+      {/* CREATE / EDIT MODAL */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
           <form
@@ -322,12 +418,12 @@ export default function AdminCouponsPage() {
                 <X className="h-5 w-5" />
               </button>
               <h3 className="font-serif text-lg font-bold text-gold-accent flex items-center gap-2">
-                <Ticket className="h-5 w-5" /> {modalMode === "create" ? "Create New Coupon" : "Edit Coupon Rules"}
+                <Ticket className="h-5 w-5" /> {modalMode === "create" ? "Create Coupon Rule" : "Edit Coupon Rule"}
               </h3>
-              <p className="text-xs text-cream-bg/70 mt-1">Configure discount rules for checkouts</p>
+              <p className="text-xs text-cream-bg/70 mt-1">Set category scope and discount parameters</p>
             </div>
 
-            <div className="p-6 space-y-4 text-left">
+            <div className="p-6 space-y-4 text-left max-h-[500px] overflow-y-auto">
               {/* Code */}
               <div>
                 <label className="block text-xs font-bold text-royal-purple uppercase tracking-wider mb-1.5">
@@ -338,12 +434,12 @@ export default function AdminCouponsPage() {
                   type="text"
                   value={form.code}
                   onChange={(e) => setForm({ ...form, code: e.target.value })}
-                  placeholder="e.g. ROYAL10"
+                  placeholder="e.g. BIRYANI30"
                   className="w-full bg-gray-50 border border-gray-200 rounded-xl py-2.5 px-3.5 text-xs focus:outline-none focus:ring-1 focus:ring-gold-primary uppercase font-bold tracking-wider"
                 />
               </div>
 
-              {/* Type Selection */}
+              {/* Discount Type */}
               <div>
                 <label className="block text-xs font-bold text-royal-purple uppercase tracking-wider mb-1.5">
                   Discount Type *
@@ -374,7 +470,76 @@ export default function AdminCouponsPage() {
                 </div>
               </div>
 
-              {/* Discount Value and Min Order amount */}
+              {/* Category Scope Selection */}
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-royal-purple uppercase tracking-wider">
+                  Category Scope *
+                </label>
+                <div className="grid grid-cols-2 gap-2 bg-gray-50 border border-gray-100 p-1 rounded-xl">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCategorySelectionMode("all");
+                      setForm({ ...form, applicableCategories: ["all"] });
+                    }}
+                    className={`py-2 rounded-lg text-xs font-bold cursor-pointer transition-all ${
+                      categorySelectionMode === "all"
+                        ? "bg-white text-royal-purple shadow border border-royal-purple/5"
+                        : "text-text-muted"
+                    }`}
+                  >
+                    All Categories
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCategorySelectionMode("custom");
+                      if (form.applicableCategories.includes("all")) {
+                        setForm({ ...form, applicableCategories: categories.length > 0 ? [categories[0]._id] : [] });
+                      }
+                    }}
+                    className={`py-2 rounded-lg text-xs font-bold cursor-pointer transition-all ${
+                      categorySelectionMode === "custom"
+                        ? "bg-white text-royal-purple shadow border border-royal-purple/5"
+                        : "text-text-muted"
+                    }`}
+                  >
+                    Specific Categories
+                  </button>
+                </div>
+
+                {/* Specific Category Checkboxes */}
+                {categorySelectionMode === "custom" && (
+                  <div className="mt-3 bg-gray-50 border border-gray-200 rounded-xl p-3 space-y-2 max-h-40 overflow-y-auto">
+                    <span className="text-[10px] font-bold text-royal-purple/60 uppercase block mb-1">
+                      Select Eligible Categories:
+                    </span>
+                    {categories.length === 0 ? (
+                      <p className="text-xs text-text-muted italic">No categories configured.</p>
+                    ) : (
+                      categories.map((cat) => {
+                        const isChecked = form.applicableCategories.includes(cat._id);
+                        return (
+                          <label
+                            key={cat._id}
+                            className="flex items-center gap-2 text-xs font-medium text-text-dark cursor-pointer hover:text-royal-purple"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => toggleCategorySelect(cat._id)}
+                              className="rounded border-gray-300 text-royal-purple focus:ring-gold-primary h-4 w-4"
+                            />
+                            <span>{cat.name}</span>
+                          </label>
+                        );
+                      })
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Discount Value & Min Order */}
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-royal-purple uppercase tracking-wider mb-1.5">
@@ -386,20 +551,20 @@ export default function AdminCouponsPage() {
                     min="0"
                     value={form.value}
                     onChange={(e) => setForm({ ...form, value: Number(e.target.value) })}
-                    placeholder={form.type === "percentage" ? "e.g. 10" : "e.g. 100"}
+                    placeholder={form.type === "percentage" ? "e.g. 20" : "e.g. 150"}
                     className="w-full bg-gray-50 border border-gray-200 rounded-xl py-2.5 px-3.5 text-xs focus:outline-none focus:ring-1 focus:ring-gold-primary font-bold text-royal-purple"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-royal-purple uppercase tracking-wider mb-1.5">
-                    Min Order Condition
+                    Min Category Subtotal
                   </label>
                   <input
                     type="number"
                     min="0"
                     value={form.minOrderAmount}
                     onChange={(e) => setForm({ ...form, minOrderAmount: Number(e.target.value) })}
-                    placeholder="e.g. 1000"
+                    placeholder="e.g. 500"
                     className="w-full bg-gray-50 border border-gray-200 rounded-xl py-2.5 px-3.5 text-xs focus:outline-none focus:ring-1 focus:ring-gold-primary font-bold text-royal-purple"
                   />
                 </div>
@@ -414,7 +579,7 @@ export default function AdminCouponsPage() {
                   rows={2}
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  placeholder="Get 10% off on all royal orders above ₹300..."
+                  placeholder="e.g. 30% Off on Biryani delicacies above ₹300..."
                   className="w-full bg-gray-50 border border-gray-200 rounded-xl py-2.5 px-3.5 text-xs focus:outline-none focus:ring-1 focus:ring-gold-primary resize-none font-light"
                 />
               </div>
@@ -422,8 +587,8 @@ export default function AdminCouponsPage() {
               {/* Active Toggle */}
               <div className="flex items-center justify-between bg-gray-50 p-3 rounded-xl">
                 <div>
-                  <span className="text-xs font-bold text-royal-purple block">Enable Coupon</span>
-                  <span className="text-[10px] text-text-muted font-light">Make this coupon usable immediately</span>
+                  <span className="text-xs font-bold text-royal-purple block">Active Status</span>
+                  <span className="text-[10px] text-text-muted font-light">Enable coupon for immediate checkout usage</span>
                 </div>
                 <button
                   type="button"
@@ -437,6 +602,7 @@ export default function AdminCouponsPage() {
               </div>
             </div>
 
+            {/* Modal Actions */}
             <div className="border-t border-gray-100 bg-gray-50 p-4 flex gap-3">
               <button
                 type="button"
@@ -454,7 +620,7 @@ export default function AdminCouponsPage() {
                   <Loader2 size={14} className="animate-spin" />
                 ) : (
                   <>
-                    <Check size={14} /> {modalMode === "create" ? "Create Rule" : "Update Rule"}
+                    <Check size={14} /> {modalMode === "create" ? "Save Coupon" : "Update Coupon"}
                   </>
                 )}
               </button>
