@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
       const applicableCats = coupon.applicableCategories || [];
 
       // Calculate subtotal of items in applicable categories
-      eligibleSubtotal = items.reduce((sum: number, item: any) => { 
+      eligibleSubtotal = items.reduce((sum: number, item: any) => {
         const itemCat = item.category || itemCategoryMap[item.menuItemId] || "";
         const isEligible = applicableCats.some(
           (cat: string) => cat.toString().toLowerCase() === itemCat.toString().toLowerCase()
