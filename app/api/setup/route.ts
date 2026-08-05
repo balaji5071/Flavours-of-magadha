@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 import { connectToDatabase } from "@/lib/mongodb";
@@ -13,7 +13,7 @@ import SocialLink from "@/models/SocialLink";
 import Seo from "@/models/Seo";
 import { hashPassword } from "@/lib/auth";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     await connectToDatabase();
 

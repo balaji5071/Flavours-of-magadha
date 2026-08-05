@@ -60,10 +60,12 @@ export async function POST(req: NextRequest) {
         itemCategoryMap[mi._id.toString()] = mi.category?.toString() || "";
       });
 
+      const applicableCats = coupon.applicableCategories || [];
+
       // Calculate subtotal of items in applicable categories
       eligibleSubtotal = items.reduce((sum: number, item: any) => {
         const itemCat = item.category || itemCategoryMap[item.menuItemId] || "";
-        const isEligible = coupon.applicableCategories.some(
+        const isEligible = applicableCats.some(
           (cat: string) => cat.toString().toLowerCase() === itemCat.toString().toLowerCase()
         );
 
@@ -80,7 +82,7 @@ export async function POST(req: NextRequest) {
       if (eligibleSubtotal <= 0) {
         // Fetch Category Names for helpful message
         const categoriesDb = await MenuCategory.find({
-          _id: { $in: coupon.applicableCategories },
+          _id: { $in: applicableCats },
         }).lean();
         const catNames = categoriesDb.map((c: any) => c.name).join(", ");
         const catLabel = catNames ? ` (${catNames})` : "";
