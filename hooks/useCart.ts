@@ -4,6 +4,7 @@ import { persist } from "zustand/middleware";
 export interface ICartItem {
   id: string; // Composite ID of menuItem._id + selected customizations + spiceLevel
   menuItemId: string;
+  category?: string;
   name: string;
   price: number;
   qty: number;
@@ -20,6 +21,8 @@ export interface ICouponInfo {
   type: "flat" | "percentage";
   value: number;
   minOrderAmount: number;
+  applicableCategories?: string[];
+  discountAmount?: number;
 }
 
 interface CartStore {
@@ -32,7 +35,7 @@ interface CartStore {
   removeItem: (id: string) => void;
   updateQty: (id: string, qty: number) => void;
   clearCart: () => void;
-  applyCoupon: (coupon: ICouponInfo) => { success: boolean; message: string };
+  applyCoupon: (coupon: ICouponInfo, customDiscount?: number) => { success: boolean; message: string };
   removeCoupon: () => void;
 
   // Calculators
@@ -88,15 +91,13 @@ export const useCart = create<CartStore>()(
         set({ items: [], coupon: null });
       },
 
-      applyCoupon: (coupon) => {
-        const subtotal = get().getSubtotal();
-        if (subtotal < coupon.minOrderAmount) {
-          return {
-            success: false,
-            message: `Minimum order of ₹${coupon.minOrderAmount} required for this coupon.`,
-          };
-        }
-        set({ coupon });
+      applyCoupon: (coupon, customDiscount) => {
+        set({ 
+          coupon: {
+            ...coupon,
+            discountAmount: customDiscount !== undefined ? customDiscount : coupon.discountAmount
+          }
+        });
         return { success: true, message: "Coupon applied successfully!" };
       },
 
@@ -114,12 +115,33 @@ export const useCart = create<CartStore>()(
       getDiscountAmount: () => {
         const coupon = get().coupon;
         if (!coupon) return 0;
-        const subtotal = get().getSubtotal();
+        
+        const isAllCategories =
+          !coupon.applicableCategories ||
+          coupon.applicableCategories.length === 0 ||
+          coupon.applicableCategories.includes("all");
+
+        const eligibleSubtotal = get().items.reduce((sum, item) => {
+          const isEligible =
+            isAllCategories ||
+            (item.category &&
+              coupon.applicableCategories?.some(
+                (c) => c.toString().toLowerCase() === item.category?.toString().toLowerCase()
+              ));
+
+          if (isEligible) {
+            const customizationsCost = item.selectedCustomizations.reduce((sum, c) => sum + c.price, 0);
+            return sum + (item.price + customizationsCost) * item.qty;
+          }
+          return sum;
+        }, 0);
+
+        if (eligibleSubtotal <= 0) return 0;
 
         if (coupon.type === "flat") {
-          return Math.min(coupon.value, subtotal);
+          return Math.min(coupon.value, eligibleSubtotal);
         } else {
-          return Math.round((subtotal * coupon.value) / 100);
+          return Math.round((eligibleSubtotal * coupon.value) / 100);
         }
       },
 

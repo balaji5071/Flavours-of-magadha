@@ -18,6 +18,9 @@ import {
   Sparkles,
   Truck,
   Send,
+  Printer,
+  Receipt,
+  FileText,
 } from "lucide-react";
 
 export default function CartPage() {
@@ -61,10 +64,12 @@ export default function CartPage() {
     loadCoupons();
   }, []);
 
-  // Checkout modal state
+  // Checkout & Bill modal state
   const [showCheckout, setShowCheckout] = useState(false);
-  const [orderType, setOrderType] = useState<"delivery" | "takeaway" | "dine-in">("delivery");
-  const [form, setForm] = useState({ name: "", phone: "", address: "", table: "" });
+  const [showBillModal, setShowBillModal] = useState(false);
+  const [activeBill, setActiveBill] = useState<any>(null);
+  const [orderType, setOrderType] = useState<"delivery" | "takeaway">("delivery");
+  const [form, setForm] = useState({ name: "", phone: "", address: "" });
 
   // Sync tax rate & delivery from settings
   useEffect(() => {
@@ -93,7 +98,7 @@ export default function CartPage() {
       const res = await fetch("/api/coupons/validate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: codeUpper, subtotal })
+        body: JSON.stringify({ code: codeUpper, subtotal, items })
       });
       const data = await res.json();
       
@@ -102,8 +107,10 @@ export default function CartPage() {
           code: data.coupon.code, 
           type: data.coupon.type, 
           value: data.coupon.value, 
-          minOrderAmount: data.coupon.minOrderAmount 
-        });
+          minOrderAmount: data.coupon.minOrderAmount,
+          applicableCategories: data.coupon.applicableCategories,
+          discountAmount: data.discountAmount,
+        }, data.discountAmount);
         if (result.success) {
           setCouponSuccess(`Coupon ${data.coupon.code} applied! Save ₹${data.discountAmount.toFixed(2)}`);
         } else {
@@ -118,35 +125,86 @@ export default function CartPage() {
     }
   };
 
-  const handleOrderSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (items.length === 0) return;
+  const generateBill = (customerInfo?: { name?: string; phone?: string; address?: string }) => {
+    const name = customerInfo?.name || form.name || "Valued Customer";
+    const phone = customerInfo?.phone || form.phone || "";
+    const address = customerInfo?.address || form.address || "";
 
-    let msg = `*🔱 NEW ORDER - ${settings.orderPrefix || "MHD-"}${Math.floor(1000 + Math.random() * 9000)}*\n\n`;
-    msg += `*Customer:* ${form.name}\n`;
-    if (form.phone) msg += `*Phone:* ${form.phone}\n`;
-    msg += `*Type:* ${orderType.toUpperCase()}\n`;
-    if (orderType === "dine-in") msg += `*Table:* ${form.table}\n`;
-    else msg += `*Address:* ${form.address}\n`;
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    const hours = String(now.getHours()).padStart(2, "0");
+    const minutes = String(now.getMinutes()).padStart(2, "0");
+    const seconds = String(now.getSeconds()).padStart(2, "0");
+    const random = String(Math.floor(10 + Math.random() * 90)).padStart(2, "0");
+    const orderId16Digit = `${year}${month}${day}${hours}${minutes}${seconds}${random}`;
+
+    const bill = {
+      orderId: `${settings.orderPrefix || "MHD-"}${orderId16Digit}`,
+      date: new Date().toLocaleString("en-IN", {
+        dateStyle: "medium",
+        timeStyle: "short",
+      }),
+      customer: { name, phone, address },
+      orderType,
+      items: items.map((item) => ({
+        id: item.id,
+        name: item.name,
+        qty: item.qty,
+        price: item.price,
+        portionSize: item.portionSize,
+        selectedSpiceLevel: item.selectedSpiceLevel,
+        selectedCustomizations: item.selectedCustomizations || [],
+      })),
+      subtotal,
+      discount,
+      couponCode: coupon?.code,
+      tax,
+      taxRate: settings.taxes ?? 5,
+      deliveryCharge,
+      grandTotal,
+      restaurantName: settings.restaurantName || "Flavours of Magadha",
+      gstNumber: settings.gstNumber || "",
+    };
+
+    setActiveBill(bill);
+    setShowBillModal(true);
+    return bill;
+  };
+
+  const sendWhatsAppOrder = (bill: any) => {
+    let msg = `*🔱 NEW ORDER - ${bill.orderId}*\n\n`;
+    msg += `*Date:* ${bill.date}\n`;
+    msg += `*Customer:* ${bill.customer.name}\n`;
+    if (bill.customer.phone) msg += `*Phone:* ${bill.customer.phone}\n`;
+    msg += `*Type:* ${bill.orderType.toUpperCase()}\n`;
+    if (bill.customer.address) msg += `*${bill.orderType === "delivery" ? "Address" : "Pickup Notes"}:* ${bill.customer.address}\n`;
     msg += `\n*Items:*\n`;
-    items.forEach((i) => {
+    bill.items.forEach((i: any) => {
       const portion = i.portionSize ? ` (${i.portionSize})` : "";
-      const serves = i.serves ? ` [Serves ${i.serves}]` : "";
-      const addons = i.selectedCustomizations.length ? ` (+ ${i.selectedCustomizations.map((c) => c.name).join(", ")})` : "";
+      const addons = i.selectedCustomizations.length ? ` (+ ${i.selectedCustomizations.map((c: any) => c.name).join(", ")})` : "";
       const spice = i.selectedSpiceLevel ? ` [${getSpiceLabel(i.selectedSpiceLevel)}]` : "";
-      const cost = (i.price + i.selectedCustomizations.reduce((s, c) => s + c.price, 0)) * i.qty;
-      msg += `• ${i.qty}x ${i.name}${portion}${serves}${spice}${addons} - ₹${cost}\n`;
+      const cost = (i.price + i.selectedCustomizations.reduce((s: number, c: any) => s + c.price, 0)) * i.qty;
+      msg += `• ${i.qty}x ${i.name}${portion}${spice}${addons} - ₹${cost}\n`;
     });
-    msg += `\n*Subtotal:* ₹${subtotal.toFixed(2)}\n`;
-    if (discount > 0) msg += `*Discount (${coupon?.code}):* -₹${discount.toFixed(2)}\n`;
-    msg += `*Tax:* ₹${tax.toFixed(2)}\n`;
-    if (deliveryCharge > 0) msg += `*Delivery:* ₹${deliveryCharge.toFixed(2)}\n`;
-    msg += `*GRAND TOTAL: ₹${grandTotal.toFixed(2)}*\n\n`;
-    msg += `🔱 _Flavours of Mahadev – Royal Culinary Experience_`;
+    msg += `\n*Subtotal:* ₹${bill.subtotal.toFixed(2)}\n`;
+    if (bill.discount > 0) msg += `*Discount (${bill.couponCode}):* -₹${bill.discount.toFixed(2)}\n`;
+    msg += `*Tax (${bill.taxRate}%):* ₹${bill.tax.toFixed(2)}\n`;
+    if (bill.deliveryCharge > 0) msg += `*Delivery:* ₹${bill.deliveryCharge.toFixed(2)}\n`;
+    msg += `*GRAND TOTAL: ₹${bill.grandTotal.toFixed(2)}*\n\n`;
+    msg += `🔱 _${bill.restaurantName} – Royal Culinary Experience_`;
 
     const wa = (settings.whatsAppNumber || "919876543210").replace(/\D/g, "");
     window.open(`https://wa.me/${wa}?text=${encodeURIComponent(msg)}`, "_blank");
     clearCart();
+    setShowBillModal(false);
+  };
+
+  const handleOrderSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (items.length === 0) return;
+    generateBill({ name: form.name, phone: form.phone, address: form.address });
     setShowCheckout(false);
   };
 
@@ -363,7 +421,7 @@ export default function CartPage() {
                                     const res = await fetch("/api/coupons/validate", {
                                       method: "POST",
                                       headers: { "Content-Type": "application/json" },
-                                      body: JSON.stringify({ code: c.code, subtotal })
+                                      body: JSON.stringify({ code: c.code, subtotal, items })
                                     });
                                     const data = await res.json();
                                     if (res.ok && data.valid) {
@@ -371,8 +429,10 @@ export default function CartPage() {
                                         code: data.coupon.code, 
                                         type: data.coupon.type, 
                                         value: data.coupon.value, 
-                                        minOrderAmount: data.coupon.minOrderAmount 
-                                      });
+                                        minOrderAmount: data.coupon.minOrderAmount,
+                                        applicableCategories: data.coupon.applicableCategories,
+                                        discountAmount: data.discountAmount,
+                                      }, data.discountAmount);
                                       if (result.success) {
                                         setCouponSuccess(`Coupon ${data.coupon.code} applied! Save ₹${data.discountAmount.toFixed(2)}`);
                                         setCouponError("");
@@ -411,13 +471,13 @@ export default function CartPage() {
 
                 {/* Order type selector */}
                 <div className="bg-gray-50 rounded-xl p-1 flex gap-1 mb-4 border border-gray-100">
-                  {(["delivery", "takeaway", "dine-in"] as const).map((type) => (
+                  {(["delivery", "takeaway"] as const).map((type) => (
                     <button
                       key={type}
                       onClick={() => setOrderType(type)}
                       className={`flex-1 py-2 rounded-lg text-[10px] font-bold capitalize transition-all cursor-pointer ${orderType === type ? "bg-white text-royal-purple shadow border border-royal-purple/5" : "text-text-muted hover:text-royal-purple"}`}
                     >
-                      {type === "dine-in" ? "Dine-in" : type}
+                      {type}
                     </button>
                   ))}
                 </div>
@@ -494,10 +554,10 @@ export default function CartPage() {
               {/* Order Type */}
               <div>
                 <label className="block text-xs font-bold text-royal-purple uppercase tracking-wider mb-1.5">Order Type</label>
-                <div className="grid grid-cols-3 gap-1.5 bg-gray-50 border border-gray-100 p-1 rounded-xl">
-                  {(["delivery", "takeaway", "dine-in"] as const).map((t) => (
+                <div className="grid grid-cols-2 gap-1.5 bg-gray-50 border border-gray-100 p-1 rounded-xl">
+                  {(["delivery", "takeaway"] as const).map((t) => (
                     <button key={t} type="button" onClick={() => setOrderType(t)} className={`py-2 rounded-lg text-[10px] font-bold capitalize cursor-pointer transition-all ${orderType === t ? "bg-white text-royal-purple shadow border border-royal-purple/5" : "text-text-muted"}`}>
-                      {t === "dine-in" ? "Dine-in" : t}
+                      {t}
                     </button>
                   ))}
                 </div>
@@ -513,17 +573,10 @@ export default function CartPage() {
                 <input type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+91 98765 43210" className="w-full bg-gray-50 border border-gray-200 rounded-xl py-2.5 px-3.5 text-xs focus:outline-none focus:ring-1 focus:ring-gold-primary" />
               </div>
 
-              {orderType === "dine-in" ? (
-                <div>
-                  <label className="block text-xs font-bold text-royal-purple uppercase tracking-wider mb-1.5">Table Number *</label>
-                  <input required type="text" value={form.table} onChange={(e) => setForm({ ...form, table: e.target.value })} placeholder="e.g. Table 07" className="w-full bg-gray-50 border border-gray-200 rounded-xl py-2.5 px-3.5 text-xs focus:outline-none focus:ring-1 focus:ring-gold-primary" />
-                </div>
-              ) : (
-                <div>
-                  <label className="block text-xs font-bold text-royal-purple uppercase tracking-wider mb-1.5">{orderType === "delivery" ? "Delivery Address *" : "Pickup Notes"}</label>
-                  <textarea required={orderType === "delivery"} rows={3} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} placeholder={orderType === "delivery" ? "Full address with landmark..." : "e.g. Pick up at 8 PM"} className="w-full bg-gray-50 border border-gray-200 rounded-xl py-2.5 px-3.5 text-xs focus:outline-none focus:ring-1 focus:ring-gold-primary resize-none" />
-                </div>
-              )}
+              <div>
+                <label className="block text-xs font-bold text-royal-purple uppercase tracking-wider mb-1.5">{orderType === "delivery" ? "Delivery Address *" : "Pickup Notes"}</label>
+                <textarea required={orderType === "delivery"} rows={3} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} placeholder={orderType === "delivery" ? "Full address with landmark..." : "e.g. Pick up at 8 PM"} className="w-full bg-gray-50 border border-gray-200 rounded-xl py-2.5 px-3.5 text-xs focus:outline-none focus:ring-1 focus:ring-gold-primary resize-none" />
+              </div>
 
               {/* Grand Total Summary */}
               <div className="flex justify-between items-center pt-2 border-t border-gray-100 font-bold text-royal-purple font-serif">
@@ -541,6 +594,187 @@ export default function CartPage() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* BILL / RECEIPT MODAL */}
+      {showBillModal && activeBill && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
+          <style>{`
+            @media print {
+              body * {
+                visibility: hidden !important;
+              }
+              #printable-bill-area, #printable-bill-area * {
+                visibility: visible !important;
+              }
+              #printable-bill-area {
+                position: fixed !important;
+                left: 0 !important;
+                top: 0 !important;
+                width: 100% !important;
+                height: auto !important;
+                background: white !important;
+                color: black !important;
+                padding: 24px !important;
+                box-shadow: none !important;
+                border: none !important;
+                margin: 0 !important;
+                z-index: 999999 !important;
+              }
+              .print-hide {
+                display: none !important;
+              }
+            }
+          `}</style>
+
+          <div className="bg-white rounded-3xl shadow-2xl border border-royal-purple/10 max-w-lg w-full overflow-hidden my-8">
+            {/* Action Bar (Screen Only) */}
+            <div className="print-hide bg-royal-purple p-4 flex items-center justify-between border-b border-gold-primary/20">
+              <div className="flex items-center gap-2 text-gold-accent font-serif font-bold text-sm">
+                <Receipt className="h-4 w-4" /> Royal Tax Invoice
+              </div>
+              <button
+                onClick={() => setShowBillModal(false)}
+                className="text-cream-bg/60 hover:text-white cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* PRINTABLE BILL AREA */}
+            <div id="printable-bill-area" className="p-6 bg-white text-gray-900 font-sans text-xs">
+              {/* Header */}
+              <div className="text-center pb-4 border-b border-gray-200">
+                <h2 className="font-serif text-xl font-bold text-royal-purple uppercase tracking-wide">
+                  {activeBill.restaurantName}
+                </h2>
+                <p className="text-[10px] text-gray-500 font-medium mt-0.5">Royal Culinary Experience</p>
+                {activeBill.gstNumber && (
+                  <p className="text-[10px] font-mono text-gray-600 mt-0.5">GSTIN: {activeBill.gstNumber}</p>
+                )}
+                <div className="inline-block bg-gray-100 text-gray-700 text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-widest mt-2">
+                  Tax Invoice
+                </div>
+              </div>
+
+              {/* Order Meta Info */}
+              <div className="grid grid-cols-2 gap-2 my-4 text-[11px] bg-gray-50 p-3 rounded-xl border border-gray-100">
+                <div>
+                  <span className="text-gray-400 block text-[9px] uppercase font-bold">Order ID</span>
+                  <span className="font-mono font-bold text-royal-purple">{activeBill.orderId}</span>
+                </div>
+                <div className="text-right">
+                  <span className="text-gray-400 block text-[9px] uppercase font-bold">Date & Time</span>
+                  <span className="font-semibold text-gray-700">{activeBill.date}</span>
+                </div>
+                <div>
+                  <span className="text-gray-400 block text-[9px] uppercase font-bold">Customer</span>
+                  <span className="font-semibold text-gray-800">{activeBill.customer.name}</span>
+                  {activeBill.customer.phone && <p className="text-[10px] text-gray-500">{activeBill.customer.phone}</p>}
+                </div>
+                <div className="text-right">
+                  <span className="text-gray-400 block text-[9px] uppercase font-bold">Order Type</span>
+                  <span className="font-bold text-emerald-700 capitalize">{activeBill.orderType}</span>
+                </div>
+                {activeBill.customer.address && (
+                  <div className="col-span-2 pt-1 border-t border-gray-200/60">
+                    <span className="text-gray-400 block text-[9px] uppercase font-bold">
+                      {activeBill.orderType === "delivery" ? "Delivery Address" : "Pickup Notes"}
+                    </span>
+                    <span className="text-gray-700">{activeBill.customer.address}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Items Table */}
+              <table className="w-full text-left my-4 border-collapse">
+                <thead>
+                  <tr className="border-b-2 border-gray-200 text-[10px] uppercase text-gray-500 font-bold">
+                    <th className="py-2">Item</th>
+                    <th className="py-2 text-center">Qty</th>
+                    <th className="py-2 text-right">Rate</th>
+                    <th className="py-2 text-right">Amount</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 text-xs">
+                  {activeBill.items.map((item: any) => {
+                    const custCost = item.selectedCustomizations.reduce((s: number, c: any) => s + c.price, 0);
+                    const unitPrice = item.price + custCost;
+                    const itemTotal = unitPrice * item.qty;
+
+                    return (
+                      <tr key={item.id}>
+                        <td className="py-2 pr-2">
+                          <div className="font-semibold text-gray-800">{item.name}</div>
+                          <div className="text-[10px] text-gray-500 flex flex-wrap gap-1 mt-0.5">
+                            {item.portionSize && <span>({item.portionSize})</span>}
+                            {item.selectedSpiceLevel && <span>[{getSpiceLabel(item.selectedSpiceLevel)}]</span>}
+                            {item.selectedCustomizations.map((c: any) => (
+                              <span key={c.name}>+ {c.name} (₹{c.price})</span>
+                            ))}
+                          </div>
+                        </td>
+                        <td className="py-2 text-center font-bold text-gray-700 align-top">{item.qty}</td>
+                        <td className="py-2 text-right text-gray-600 align-top">₹{unitPrice}</td>
+                        <td className="py-2 text-right font-bold text-gray-900 align-top">₹{itemTotal.toFixed(2)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+
+              {/* Totals */}
+              <div className="border-t-2 border-gray-200 pt-3 space-y-1.5 text-xs text-gray-600">
+                <div className="flex justify-between">
+                  <span>Subtotal</span>
+                  <span className="font-semibold text-gray-800">₹{activeBill.subtotal.toFixed(2)}</span>
+                </div>
+                {activeBill.discount > 0 && (
+                  <div className="flex justify-between text-emerald-600 font-semibold">
+                    <span>Discount ({activeBill.couponCode})</span>
+                    <span>-₹{activeBill.discount.toFixed(2)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between">
+                  <span>Tax ({activeBill.taxRate}%)</span>
+                  <span className="font-semibold text-gray-800">₹{activeBill.tax.toFixed(2)}</span>
+                </div>
+                {activeBill.deliveryCharge > 0 && (
+                  <div className="flex justify-between">
+                    <span>Delivery Charges</span>
+                    <span className="font-semibold text-gray-800">₹{activeBill.deliveryCharge.toFixed(2)}</span>
+                  </div>
+                )}
+                <div className="border-t border-dashed border-gray-300 pt-2 flex justify-between font-bold text-sm text-royal-purple">
+                  <span>Grand Total</span>
+                  <span>₹{activeBill.grandTotal.toFixed(2)}</span>
+                </div>
+              </div>
+
+              {/* Footer Note */}
+              <div className="text-center pt-6 mt-4 border-t border-gray-100 text-[10px] text-gray-400 space-y-0.5">
+                <p className="font-semibold text-gray-600">Thank you for dining with us!</p>
+                <p>🔱 {activeBill.restaurantName} – Royal Culinary Experience</p>
+              </div>
+            </div>
+
+            {/* Modal Bottom Controls (Screen Only) */}
+            <div className="print-hide bg-gray-50 border-t border-gray-100 p-4 flex flex-col sm:flex-row gap-2">
+              <button
+                onClick={() => window.print()}
+                className="flex-1 py-3 bg-royal-purple text-gold-accent hover:bg-royal-purple-light rounded-xl text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-all border border-gold-primary/20 shadow-sm"
+              >
+                <Printer className="h-4 w-4" /> Print / Save PDF
+              </button>
+              <button
+                onClick={() => sendWhatsAppOrder(activeBill)}
+                className="flex-1 py-3 bg-veg-green text-white hover:bg-veg-green/90 rounded-xl text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-all shadow-sm"
+              >
+                <MessageCircle className="h-4 w-4 fill-current" /> Order via WhatsApp
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

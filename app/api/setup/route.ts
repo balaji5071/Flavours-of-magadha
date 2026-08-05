@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 import { connectToDatabase } from "@/lib/mongodb";
@@ -13,7 +13,7 @@ import SocialLink from "@/models/SocialLink";
 import Seo from "@/models/Seo";
 import { hashPassword } from "@/lib/auth";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     await connectToDatabase();
 
@@ -29,6 +29,16 @@ export async function GET() {
     const passwordHash = hashPassword(adminPassword);
 
     const existingAdmin = await User.findOne({ role: "admin" });
+    const authHeader = req.headers.get("authorization");
+    const isAuthorizedSecret = process.env.SETUP_SECRET && authHeader === `Bearer ${process.env.SETUP_SECRET}`;
+
+    if (existingAdmin && !isAuthorizedSecret) {
+      return NextResponse.json({
+        success: true,
+        message: "System setup has already been completed.",
+      });
+    }
+
     if (!existingAdmin) {
       await User.create({
         name: "मगध Admin",
@@ -37,7 +47,7 @@ export async function GET() {
         role: "admin",
         permissions: ["all"],
       });
-    } else {
+    } else if (isAuthorizedSecret) {
       existingAdmin.email = adminEmail;
       existingAdmin.passwordHash = passwordHash;
       await existingAdmin.save();
@@ -76,13 +86,13 @@ export async function GET() {
     let socialLinks = await SocialLink.findOne({});
     if (!socialLinks) {
       socialLinks = await SocialLink.create({
-        instagram: "https://instagram.com/flavours.mahadev",
-        facebook: "https://facebook.com/flavours.mahadev",
-        threads: "https://threads.net/flavours.mahadev",
-        linkedIn: "https://linkedin.com/company/flavours-mahadev",
-        twitter: "https://twitter.com/flavoursmahadev",
-        youtube: "https://youtube.com/flavoursmahadev",
-        pinterest: "https://pinterest.com/flavoursmahadev",
+        instagram: "https://instagram.com/flavours-magadha",
+        facebook: "https://facebook.com/flavours-magadha",
+        threads: "https://threads.net/flavours-magadha",
+        linkedIn: "https://linkedin.com/company/flavours-magadha",
+        twitter: "https://twitter.com/flavours-magadha",
+        youtube: "https://youtube.com/flavoursmagadha",
+        pinterest: "https://pinterest.com/flavours-magadha",
         whatsapp: "https://wa.me/919876543210",
       });
     }
