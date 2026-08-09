@@ -40,7 +40,9 @@ export default function DishCard({ dish }: DishCardProps) {
 
   const displayImage = dish.images?.[0] || dish.image || "/images/default-dish.png";
 
-  const executeAddToCart = (variantToUse = activeVariant) => {
+  const executeAddToCart = (
+    variantToUse: { name: string; price: number; offerPrice?: number; available?: boolean } | null = activeVariant
+  ) => {
     const finalPrice = variantToUse ? (variantToUse.offerPrice || variantToUse.price) : dish.price;
 
     addItem({
