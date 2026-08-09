@@ -35,6 +35,7 @@ interface SearchResultItem {
   score?: number;
   spiceLevels?: number[];
   customizations?: any[];
+  variants?: { name: string; price: number; offerPrice?: number; available?: boolean }[];
 }
 
 interface SearchClientProps {
@@ -296,17 +297,21 @@ export default function SearchClient({ initialQuery }: SearchClientProps) {
                           </div>
                         ) : (
                           <button
-                            onClick={() =>
-                              addItem({
-                                menuItemId: item._id,
-                                name: item.name,
-                                price: item.price,
-                                qty: 1,
-                                vegNonVeg: item.vegNonVeg,
-                                selectedCustomizations: [],
-                                image: item.images?.[0] || "/images/default-dish.png",
-                              })
-                            }
+                            onClick={() => {
+                              if ((item.variants && item.variants.length > 0) || (item.spiceLevels && item.spiceLevels.length > 0)) {
+                                window.location.href = `/dish/${item.slug}`;
+                              } else {
+                                addItem({
+                                  menuItemId: item._id,
+                                  name: item.name,
+                                  price: item.price,
+                                  qty: 1,
+                                  vegNonVeg: item.vegNonVeg,
+                                  selectedCustomizations: [],
+                                  image: item.images?.[0] || "/images/default-dish.png",
+                                });
+                              }
+                            }}
                             className="bg-royal-purple text-gold-accent hover:bg-royal-purple-light border border-gold-primary/20 px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1 shadow-sm transition-all cursor-pointer"
                           >
                             <span>Add</span>

@@ -216,6 +216,7 @@ export async function saveMenuItem(menuItemData: {
   available: boolean;
   spiceLevels: number[];
   customizations: { name: string; price: number; required?: boolean }[];
+  variants?: { name: string; price: number; offerPrice?: number; available?: boolean }[];
   portionSize?: string;
   serves?: number;
 }) {
@@ -243,6 +244,7 @@ export async function saveMenuItem(menuItemData: {
           available: menuItemData.available,
           spiceLevels: menuItemData.spiceLevels,
           customizations: menuItemData.customizations,
+          variants: menuItemData.variants || [],
           portionSize: menuItemData.portionSize || "",
           serves: menuItemData.serves ? Number(menuItemData.serves) : 1,
         },
@@ -266,6 +268,7 @@ export async function saveMenuItem(menuItemData: {
         available: menuItemData.available,
         spiceLevels: menuItemData.spiceLevels,
         customizations: menuItemData.customizations,
+        variants: menuItemData.variants || [],
         portionSize: menuItemData.portionSize || "",
         serves: menuItemData.serves ? Number(menuItemData.serves) : 1,
       });

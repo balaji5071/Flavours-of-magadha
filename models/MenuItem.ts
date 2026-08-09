@@ -6,6 +6,14 @@ export interface ICustomization {
   required?: boolean;
 }
 
+export interface IItemVariant {
+  _id?: string;
+  name: string; // e.g. "Half", "Full", "250g", "500g", "1 kg", "Small", "Medium", "Large"
+  price: number;
+  offerPrice?: number;
+  available?: boolean;
+}
+
 export interface IMenuItem extends Document {
   name: string;
   slug: string;
@@ -33,6 +41,7 @@ export interface IMenuItem extends Document {
   tags: string[];
   spiceLevels: number[]; // e.g. [1, 2, 3] representing Mild, Medium, Spicy
   customizations: ICustomization[];
+  variants: IItemVariant[];
   portionSize?: string; // e.g. "500g", "1 kg", "250g"
   serves?: number; // e.g. 1, 2, 4 people
   createdAt: Date;
@@ -43,6 +52,13 @@ const CustomizationSchema = new Schema<ICustomization>({
   name: { type: String, required: true },
   price: { type: Number, required: true, default: 0 },
   required: { type: Boolean, default: false },
+});
+
+const VariantSchema = new Schema<IItemVariant>({
+  name: { type: String, required: true },
+  price: { type: Number, required: true, default: 0 },
+  offerPrice: { type: Number },
+  available: { type: Boolean, default: true },
 });
 
 const MenuItemSchema: Schema<IMenuItem> = new Schema(
@@ -73,6 +89,7 @@ const MenuItemSchema: Schema<IMenuItem> = new Schema(
     tags: [{ type: String, index: true }],
     spiceLevels: [{ type: Number }], // e.g. [1, 2, 3] for Mild, Medium, Hot
     customizations: [CustomizationSchema],
+    variants: [VariantSchema],
     portionSize: { type: String, default: "" },
     serves: { type: Number, default: 1 },
   },

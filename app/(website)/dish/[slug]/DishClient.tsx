@@ -29,6 +29,13 @@ interface ICustomization {
   required?: boolean;
 }
 
+interface IVariant {
+  name: string;
+  price: number;
+  offerPrice?: number;
+  available?: boolean;
+}
+
 interface IDish {
   _id: string;
   name: string;
@@ -55,6 +62,7 @@ interface IDish {
   rating?: number;
   spiceLevels?: number[];
   customizations?: ICustomization[];
+  variants?: IVariant[];
   portionSize?: string;
   serves?: number;
 }
@@ -68,13 +76,36 @@ export default function DishClient({ dish, relatedItems }: DishClientProps) {
   const router = useRouter();
   const { settings } = useApp();
   const { items: cartItems, addItem, updateQty } = useCart();
+
+  const isSweetOrBeverage = (item: any) => {
+    if (!item) return false;
+    const catName = typeof item.category === "object" ? item.category?.name : item.categoryName || "";
+    const catLower = (catName || "").toLowerCase();
+    const nameLower = (item.name || "").toLowerCase();
+    const keywords = [
+      "sweet", "dessert", "beverage", "drink", "mithai", "halwa", "kheer", 
+      "laddoo", "laddu", "jamun", "rasgulla", "kulfi", "ice cream", "shake", 
+      "sharbat", "lassi", "barfi", "jalebi", "rabri", "falooda"
+    ];
+    return keywords.some((kw) => catLower.includes(kw) || nameLower.includes(kw));
+  };
+
+  const isSweet = isSweetOrBeverage(dish);
+
+  const availableVariants = dish.variants && dish.variants.length > 0
+    ? dish.variants.filter((v) => v.available !== false)
+    : [];
+
+  const [selectedVariant, setSelectedVariant] = useState<IVariant | null>(
+    availableVariants.length > 0 ? availableVariants[0] : null
+  );
   
   // Selected main image index
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   
   // Customization choices
   const [selectedSpice, setSelectedSpice] = useState<number | undefined>(
-    dish.spiceLevels && dish.spiceLevels.length > 0 ? dish.spiceLevels[0] : undefined
+    dish.spiceLevels && dish.spiceLevels.length > 0 && !isSweet ? dish.spiceLevels[0] : undefined
   );
   const [selectedAddons, setSelectedAddons] = useState<{ name: string; price: number }[]>([]);
   const [localQty, setLocalQty] = useState(1);
@@ -85,12 +116,17 @@ export default function DishClient({ dish, relatedItems }: DishClientProps) {
     .map((addon) => addon.name)
     .sort()
     .join("-");
-  const compositeId = `${dish._id}-${selectedSpice || "default"}-${sortedAddonsStr}`;
+  const variantStr = selectedVariant ? selectedVariant.name : "";
+  const compositeId = `${dish._id}-${variantStr}-${(!isSweet && selectedSpice) ? selectedSpice : "default"}-${sortedAddonsStr}`;
   const existingCartItem = cartItems.find((item) => item.id === compositeId);
 
-  // Calculate current item unit price (price + addons)
+  // Calculate current item unit price (base price + addons)
+  const basePrice = selectedVariant
+    ? (selectedVariant.offerPrice || selectedVariant.price)
+    : (dish.offerPrice || dish.price);
+
   const addonsTotal = selectedAddons.reduce((sum, addon) => sum + addon.price, 0);
-  const unitPrice = dish.price + addonsTotal;
+  const unitPrice = basePrice + addonsTotal;
   const currentTotal = unitPrice * (existingCartItem ? existingCartItem.qty : localQty);
 
   // Handle Addon selection toggle
@@ -109,13 +145,14 @@ export default function DishClient({ dish, relatedItems }: DishClientProps) {
       menuItemId: dish._id,
       category: dish.category?._id,
       name: dish.name,
-      price: dish.price,
+      price: basePrice,
       qty: localQty,
       vegNonVeg: dish.vegNonVeg,
-      selectedSpiceLevel: selectedSpice,
+      selectedSpiceLevel: (!isSweet && dish.spiceLevels?.length) ? selectedSpice : undefined,
+      selectedVariant: selectedVariant ? { name: selectedVariant.name, price: basePrice, offerPrice: selectedVariant.offerPrice } : undefined,
       selectedCustomizations: selectedAddons,
       image: dish.images?.[0] || "/images/default-dish.png",
-      portionSize: dish.portionSize,
+      portionSize: selectedVariant ? selectedVariant.name : dish.portionSize,
       serves: dish.serves,
     });
   };
@@ -129,6 +166,7 @@ export default function DishClient({ dish, relatedItems }: DishClientProps) {
     const spiceName =
       selectedSpice === 1 ? "Mild" : selectedSpice === 2 ? "Medium" : selectedSpice === 3 ? "Spicy" : "";
     const spiceStr = spiceName ? `\n- *Spice Level*: ${spiceName}` : "";
+    const variantStrFormatted = selectedVariant ? `\n- *Portion Size*: ${selectedVariant.name}` : "";
     
     const addonsStr =
       selectedAddons.length > 0
@@ -137,7 +175,7 @@ export default function DishClient({ dish, relatedItems }: DishClientProps) {
 
     const qty = existingCartItem ? existingCartItem.qty : localQty;
     const text = `Hello! I would like to order:
-*${dish.name}* (Qty: ${qty}) ${spiceStr} ${addonsStr}
+*${dish.name}* (Qty: ${qty}) ${variantStrFormatted} ${spiceStr} ${addonsStr}
 *Total*: ₹${currentTotal}
 
 Please confirm my order. Thank you!`;
@@ -326,12 +364,20 @@ Please confirm my order. Thank you!`;
             {/* Price Box */}
             <div className="flex items-baseline gap-3">
               <span className="font-serif text-3xl font-bold text-royal-purple">
-                ₹{dish.price}
+                ₹{basePrice}
               </span>
-              {dish.offerPrice && (
-                <span className="font-serif text-lg text-text-muted line-through">
-                  ₹{dish.offerPrice}
-                </span>
+              {selectedVariant ? (
+                selectedVariant.offerPrice && (
+                  <span className="font-serif text-lg text-text-muted line-through">
+                    ₹{selectedVariant.price}
+                  </span>
+                )
+              ) : (
+                dish.offerPrice && (
+                  <span className="font-serif text-lg text-text-muted line-through">
+                    ₹{dish.offerPrice}
+                  </span>
+                )
               )}
             </div>
 
@@ -345,8 +391,38 @@ Please confirm my order. Thank you!`;
               </p>
             </div>
 
+            {/* Portion / Size Variant Selector */}
+            {availableVariants.length > 0 && (
+              <div className="space-y-3 bg-white p-5 rounded-3xl border border-royal-purple/10 shadow-xs">
+                <span className="text-xs font-bold text-royal-purple uppercase tracking-wider block">
+                  Select Portion Size
+                </span>
+                <div className="flex flex-wrap gap-2.5">
+                  {availableVariants.map((v) => {
+                    const isSelected = selectedVariant?.name === v.name;
+                    const vPrice = v.offerPrice || v.price;
+                    return (
+                      <button
+                        key={v.name}
+                        type="button"
+                        onClick={() => setSelectedVariant(v)}
+                        className={`px-4 py-2.5 rounded-2xl text-xs font-bold transition-all cursor-pointer border flex items-center gap-2 ${
+                          isSelected
+                            ? "bg-royal-purple text-gold-accent border-2 border-gold-primary shadow-md"
+                            : "bg-cream-bg text-royal-purple border-royal-purple/10 hover:border-gold-primary"
+                        }`}
+                      >
+                        <span>{v.name}</span>
+                        <span className="font-serif text-gold-primary font-extrabold">₹{vPrice}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* Spice Levels Selector */}
-            {dish.spiceLevels && dish.spiceLevels.length > 0 && (
+            {!isSweet && dish.spiceLevels && dish.spiceLevels.length > 0 && (
               <div className="space-y-3">
                 <span className="text-xs font-bold text-royal-purple uppercase tracking-wider flex items-center gap-1">
                   <Flame size={14} className="text-gold-primary fill-gold-primary" /> Select Spice Intensity
