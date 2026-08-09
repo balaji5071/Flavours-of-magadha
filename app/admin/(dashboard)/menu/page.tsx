@@ -1220,9 +1220,9 @@ function AdminMenuContent() {
                   value={itemForm.imageText}
                   onChange={(e) => setItemForm({ ...itemForm, imageText: e.target.value })}
                   placeholder="Or paste Cloudinary Image URLs (Comma Separated)"
-                  className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2 px-3 text-sm focus:outline-none focus:ring-1 focus:ring-gold-primary focus:bg-white"
+                  className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2 px-3 text-sm focus:outline-none focus:ring-1 focus:ring-gold-primary focus:bg-white" 
                 />
-              </div>
+              </div>   
 
               {/* Portion / Size Variants Sub-form */}
               <div className="border-t border-gray-100 pt-3 space-y-3">
