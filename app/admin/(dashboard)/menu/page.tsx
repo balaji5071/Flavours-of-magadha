@@ -76,10 +76,14 @@ function AdminMenuContent() {
     available: true,
     spiceLevels: [1, 2, 3], // Mild, Medium, Hot
     customizations: [],
+    variants: [],
   });
 
   const [newCustName, setNewCustName] = useState("");
   const [newCustPrice, setNewCustPrice] = useState("");
+  const [newVarName, setNewVarName] = useState("");
+  const [newVarPrice, setNewVarPrice] = useState("");
+  const [newVarOfferPrice, setNewVarOfferPrice] = useState("");
   const [uploadingImage, setUploadingImage] = useState(false);
 
   const handleCategoryImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -265,8 +269,9 @@ function AdminMenuContent() {
         bestSeller: item.bestSeller || false,
         chefRecommendation: item.chefRecommendation || false,
         available: item.available !== undefined ? item.available : true,
-        spiceLevels: item.spiceLevels || [1, 2, 3],
+        spiceLevels: Array.isArray(item.spiceLevels) ? item.spiceLevels : [],
         customizations: item.customizations || [],
+        variants: item.variants || [],
         portionSize: item.portionSize || "",
         serves: item.serves || 1,
       });
@@ -288,12 +293,16 @@ function AdminMenuContent() {
         bestSeller: false,
         chefRecommendation: false,
         available: true,
-        spiceLevels: [1, 2, 3],
+        spiceLevels: [],
         customizations: [],
+        variants: [],
         portionSize: "",
         serves: 1,
       });
     }
+    setNewVarName("");
+    setNewVarPrice("");
+    setNewVarOfferPrice("");
     setItemModalOpen(true);
   };
 
@@ -332,6 +341,7 @@ function AdminMenuContent() {
         available: itemForm.available,
         spiceLevels: itemForm.spiceLevels,
         customizations: itemForm.customizations,
+        variants: itemForm.variants || [],
       };
 
       const res = await saveMenuItem(payload);
@@ -360,6 +370,34 @@ function AdminMenuContent() {
     } catch (err: any) {
       alert(err.message || "Failed to delete item");
     }
+  };
+
+  // Add Variant to Form
+  const addVariant = () => {
+    if (!newVarName || !newVarPrice) return;
+    setItemForm((prev: any) => ({
+      ...prev,
+      variants: [
+        ...(prev.variants || []),
+        {
+          name: newVarName,
+          price: Number(newVarPrice),
+          offerPrice: newVarOfferPrice ? Number(newVarOfferPrice) : undefined,
+          available: true,
+        },
+      ],
+    }));
+    setNewVarName("");
+    setNewVarPrice("");
+    setNewVarOfferPrice("");
+  };
+
+  // Remove Variant from Form
+  const removeVariant = (idx: number) => {
+    setItemForm((prev: any) => ({
+      ...prev,
+      variants: (prev.variants || []).filter((_: any, i: number) => i !== idx),
+    }));
   };
 
   // Add Customization to Form
@@ -573,6 +611,11 @@ function AdminMenuContent() {
                         {item.chefRecommendation && (
                           <span className="px-1.5 py-0.5 rounded text-[8px] font-extrabold uppercase bg-rose-100 text-rose-800 border border-rose-200 flex items-center gap-0.5">
                             <Flame size={8} /> Chef's Choice
+                          </span>
+                        )}
+                        {item.variants && item.variants.length > 0 && (
+                          <span className="px-1.5 py-0.5 rounded text-[8px] font-extrabold uppercase bg-purple-100 text-purple-800 border border-purple-200">
+                            {item.variants.length} Variants ({item.variants.map((v: any) => v.name).join(", ")})
                           </span>
                         )}
                       </div>
@@ -938,20 +981,8 @@ function AdminMenuContent() {
                 </div>
               </div>
 
-              {/* Portion Size & Serving Capacity */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-gray-100 pt-3">
-                <div>
-                  <label className="block text-xs font-semibold text-royal-purple uppercase tracking-wider mb-1">
-                    Portion Size / Weight (e.g. 500g, 1 kg)
-                  </label>
-                  <input
-                    type="text"
-                    value={itemForm.portionSize || ""}
-                    onChange={(e) => setItemForm({ ...itemForm, portionSize: e.target.value })}
-                    placeholder="e.g. 500g, 1 kg, 750 grams"
-                    className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2 px-3 text-sm focus:outline-none focus:ring-1 focus:ring-gold-primary focus:bg-white"
-                  />
-                </div>
+              {/* Serving Capacity */}
+              <div className="border-t border-gray-100 pt-3">
                 <div>
                   <label className="block text-xs font-semibold text-royal-purple uppercase tracking-wider mb-1">
                     Serves (Number of People)
@@ -1078,10 +1109,19 @@ function AdminMenuContent() {
 
               {/* Spice Levels */}
               <div className="border-t border-gray-100 pt-3 space-y-2">
-                <label className="block text-xs font-semibold text-royal-purple uppercase tracking-wider">
-                  Spice Levels Allowed
-                </label>
-                <div className="flex gap-3">
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-semibold text-royal-purple uppercase tracking-wider">
+                    Spice Levels Allowed
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setItemForm({ ...itemForm, spiceLevels: itemForm.spiceLevels.length > 0 ? [] : [1, 2, 3] })}
+                    className="text-[11px] font-bold text-royal-purple hover:underline cursor-pointer"
+                  >
+                    {itemForm.spiceLevels.length > 0 ? "Clear All (No Spice / Sweets)" : "Select All Levels"}
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-3">
                   {[1, 2, 3].map((lvl) => {
                     const label = lvl === 1 ? "Mild" : lvl === 2 ? "Medium" : "Hot";
                     const isSelected = itemForm.spiceLevels.includes(lvl);
@@ -1148,9 +1188,14 @@ function AdminMenuContent() {
 
               {/* Images */}
               <div className="border-t border-gray-100 pt-3 space-y-2">
-                <label className="block text-xs font-semibold text-royal-purple uppercase tracking-wider">
-                  Dish Images (PNG or JPG format)
-                </label>
+                <div className="flex items-center justify-between flex-wrap gap-1">
+                  <label className="block text-xs font-semibold text-royal-purple uppercase tracking-wider">
+                    Dish Images (PNG or JPG format)
+                  </label>
+                  <span className="text-[11px] font-medium text-gray-500">
+                    Recommended: <strong className="text-royal-purple">800×600 px</strong> or <strong className="text-royal-purple">1:1 Square (800×800 px)</strong>, Max <strong className="text-royal-purple">5 MB</strong>
+                  </span>
+                </div>
                 <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
                   <input
                     type="file"
@@ -1177,6 +1222,80 @@ function AdminMenuContent() {
                   placeholder="Or paste Cloudinary Image URLs (Comma Separated)"
                   className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2 px-3 text-sm focus:outline-none focus:ring-1 focus:ring-gold-primary focus:bg-white"
                 />
+              </div>
+
+              {/* Portion / Size Variants Sub-form */}
+              <div className="border-t border-gray-100 pt-3 space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-semibold text-royal-purple uppercase tracking-wider">
+                    Portion / Size Variants (Admin Controlled Pricing & Visibility)
+                  </label>
+                  <span className="text-[10px] text-gray-400 font-normal">
+                    e.g. Half, Full, 250g, 500g, 1 kg, Small, Large
+                  </span>
+                </div>
+                
+                {/* Variants List */}
+                {itemForm.variants && itemForm.variants.length > 0 && (
+                  <div className="space-y-2 max-w-xl">
+                    {itemForm.variants.map((v: any, idx: number) => (
+                      <div key={idx} className="flex justify-between items-center bg-purple-50/50 px-3 py-2 rounded-lg border border-purple-100 text-sm">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-royal-purple">{v.name}</span>
+                          {v.offerPrice ? (
+                            <span className="text-xs text-green-700 bg-green-50 font-semibold px-2 py-0.5 rounded border border-green-200">
+                              ₹{v.price} <span className="line-through text-gray-400 text-[10px] ml-1">₹{v.offerPrice}</span>
+                            </span>
+                          ) : (
+                            <span className="text-xs text-royal-purple font-semibold bg-white px-2 py-0.5 rounded border border-purple-200">
+                              ₹{v.price}
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => removeVariant(idx)}
+                          className="text-red-500 hover:text-red-700 cursor-pointer"
+                          title="Remove variant"
+                        >
+                          <MinusCircle size={16} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Add new variant controls */}
+                <div className="flex flex-col sm:flex-row gap-2 max-w-xl">
+                  <input
+                    type="text"
+                    placeholder="Variant / Size Name (e.g. Half / 500g)"
+                    value={newVarName}
+                    onChange={(e) => setNewVarName(e.target.value)}
+                    className="flex-1 bg-gray-50 border border-gray-200 rounded-lg py-1.5 px-3 text-xs focus:outline-none focus:ring-1 focus:ring-gold-primary"
+                  />
+                  <input
+                    type="number"
+                    placeholder="Price ₹ (e.g. 180)"
+                    value={newVarPrice}
+                    onChange={(e) => setNewVarPrice(e.target.value)}
+                    className="w-28 bg-gray-50 border border-gray-200 rounded-lg py-1.5 px-3 text-xs focus:outline-none focus:ring-1 focus:ring-gold-primary"
+                  />
+                  <input
+                    type="number"
+                    placeholder="Offer Price ₹ (Optional)"
+                    value={newVarOfferPrice}
+                    onChange={(e) => setNewVarOfferPrice(e.target.value)}
+                    className="w-32 bg-gray-50 border border-gray-200 rounded-lg py-1.5 px-3 text-xs focus:outline-none focus:ring-1 focus:ring-gold-primary"
+                  />
+                  <button
+                    type="button"
+                    onClick={addVariant}
+                    className="bg-royal-purple text-gold-accent hover:text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1 shrink-0"
+                  >
+                    <PlusCircle size={14} /> Add Variant
+                  </button>
+                </div>
               </div>
 
               {/* Customizations Sub-form */}

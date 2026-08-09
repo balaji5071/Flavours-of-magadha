@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 export interface ICartItem {
-  id: string; // Composite ID of menuItem._id + selected customizations + spiceLevel
+  id: string; // Composite ID of menuItem._id + selectedVariant + selected customizations + spiceLevel
   menuItemId: string;
   category?: string;
   name: string;
@@ -10,6 +10,7 @@ export interface ICartItem {
   qty: number;
   vegNonVeg: "veg" | "non-veg";
   selectedSpiceLevel?: number;
+  selectedVariant?: { name: string; price: number; offerPrice?: number };
   selectedCustomizations: { name: string; price: number }[];
   image?: string;
   portionSize?: string;
@@ -55,12 +56,13 @@ export const useCart = create<CartStore>()(
 
       addItem: (newItem) => {
         const items = get().items;
-        // Generate a composite ID to distinguish items with different customizations
+        // Generate a composite ID to distinguish items with different variants/customizations
+        const variantStr = newItem.selectedVariant ? newItem.selectedVariant.name : "";
         const customizationsStr = newItem.selectedCustomizations
           .map((c) => c.name)
           .sort()
           .join("-");
-        const compositeId = `${newItem.menuItemId}-${newItem.selectedSpiceLevel || "default"}-${customizationsStr}`;
+        const compositeId = `${newItem.menuItemId}-${variantStr}-${newItem.selectedSpiceLevel || "default"}-${customizationsStr}`;
 
         const existingIndex = items.findIndex((i) => i.id === compositeId);
 

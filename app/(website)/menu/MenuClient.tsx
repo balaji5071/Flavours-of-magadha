@@ -63,6 +63,7 @@ interface MenuItemType {
   available: boolean;
   spiceLevels: number[];
   customizations: CustomizationType[];
+  variants?: { name: string; price: number; offerPrice?: number; available?: boolean }[];
   portionSize?: string;
   serves?: number;
 }
@@ -87,6 +88,7 @@ export default function MenuClient({ initialCategories, initialItems }: MenuClie
   // Customization Dialog State
   const [selectedItemForCustomization, setSelectedItemForCustomization] = useState<MenuItemType | null>(null);
   const [customizationSpice, setCustomizationSpice] = useState<number>(2); // Default to Medium (2)
+  const [customizationVariant, setCustomizationVariant] = useState<{ name: string; price: number; offerPrice?: number } | null>(null);
   const [selectedAddons, setSelectedAddons] = useState<{ name: string; price: number }[]>([]);
 
   // Checkout Dialog State
@@ -208,12 +210,32 @@ export default function MenuClient({ initialCategories, initialItems }: MenuClie
     });
   }, [initialItems, selectedCategory, dietFilter, searchQuery]);
 
+  // Helper to check if item is a sweet/dessert/beverage/drink
+  const isSweetOrBeverage = (item: any) => {
+    if (!item) return false;
+    const catName = typeof item.category === "object" ? item.category?.name : item.categoryName || "";
+    const catLower = (catName || "").toLowerCase();
+    const nameLower = (item.name || "").toLowerCase();
+    const keywords = [
+      "sweet", "dessert", "beverage", "drink", "mithai", "halwa", "kheer", 
+      "laddoo", "laddu", "jamun", "rasgulla", "kulfi", "ice cream", "shake", 
+      "sharbat", "lassi", "barfi", "jalebi", "rabri", "falooda"
+    ];
+    return keywords.some((kw) => catLower.includes(kw) || nameLower.includes(kw));
+  };
+
   // Handle Add To Cart action
   const handleAddClick = (item: MenuItemType) => {
-    // If item has customizable elements, open dialog
-    if ((item.spiceLevels && item.spiceLevels.length > 0) || (item.customizations && item.customizations.length > 0)) {
+    const hasVariants = item.variants && item.variants.length > 0;
+    const hasSpice = item.spiceLevels && item.spiceLevels.length > 0 && !isSweetOrBeverage(item);
+    const hasAddons = item.customizations && item.customizations.length > 0;
+
+    // If item has customizable elements or variants, open dialog
+    if (hasVariants || hasSpice || hasAddons) {
       setSelectedItemForCustomization(item);
       setCustomizationSpice(item.spiceLevels?.[0] || 2);
+      const defaultVar = item.variants?.find((v) => v.available !== false) || item.variants?.[0] || null;
+      setCustomizationVariant(defaultVar);
       setSelectedAddons([]);
     } else {
       // Add directly
@@ -237,21 +259,29 @@ export default function MenuClient({ initialCategories, initialItems }: MenuClie
   const handleConfirmCustomization = () => {
     if (!selectedItemForCustomization) return;
 
+    const basePrice = customizationVariant
+      ? (customizationVariant.offerPrice || customizationVariant.price)
+      : selectedItemForCustomization.price;
+
+    const isSweet = isSweetOrBeverage(selectedItemForCustomization);
+
     addItem({
       menuItemId: selectedItemForCustomization._id,
       category: selectedItemForCustomization.category,
       name: selectedItemForCustomization.name,
-      price: selectedItemForCustomization.price,
+      price: basePrice,
       qty: 1,
       vegNonVeg: selectedItemForCustomization.vegNonVeg,
-      selectedSpiceLevel: selectedItemForCustomization.spiceLevels?.length ? customizationSpice : undefined,
+      selectedSpiceLevel: (!isSweet && selectedItemForCustomization.spiceLevels?.length) ? customizationSpice : undefined,
+      selectedVariant: customizationVariant ? { name: customizationVariant.name, price: basePrice, offerPrice: customizationVariant.offerPrice } : undefined,
       selectedCustomizations: selectedAddons,
       image: selectedItemForCustomization.images?.[0] || "/images/default-dish.png",
-      portionSize: selectedItemForCustomization.portionSize,
+      portionSize: customizationVariant ? customizationVariant.name : selectedItemForCustomization.portionSize,
       serves: selectedItemForCustomization.serves,
     });
 
     setSelectedItemForCustomization(null);
+    setCustomizationVariant(null);
   };
 
   // Toggle addons
@@ -480,7 +510,7 @@ export default function MenuClient({ initialCategories, initialItems }: MenuClie
 
                         {/* Spice and customization badges */}
                         <div className="flex items-center gap-2 flex-wrap">
-                          {item.spiceLevels?.length > 0 && (
+                          {item.spiceLevels?.length > 0 && !isSweetOrBeverage(item) && (
                             <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 text-[10px] text-amber-700 font-bold border border-amber-200">
                               <Flame size={10} className="fill-amber-700" />
                               <span>Spice Available</span>
@@ -558,8 +588,45 @@ export default function MenuClient({ initialCategories, initialItems }: MenuClie
             </div>
 
             <div className="p-6 space-y-6 max-h-[450px] overflow-y-auto">
+              {/* Portion / Size Variant selection */}
+              {selectedItemForCustomization.variants && selectedItemForCustomization.variants.length > 0 && (
+                <div className="space-y-3">
+                  <h4 className="text-xs font-bold text-royal-purple uppercase tracking-wider">
+                    Select Portion Size
+                  </h4>
+                  <div className="grid grid-cols-2 gap-2">
+                    {selectedItemForCustomization.variants.map((v) => {
+                      const isSelected = customizationVariant?.name === v.name;
+                      const activePrice = v.offerPrice || v.price;
+                      return (
+                        <button
+                          key={v.name}
+                          type="button"
+                          onClick={() => setCustomizationVariant(v)}
+                          className={`p-3 rounded-xl border text-xs font-semibold text-left transition-all cursor-pointer flex justify-between items-center ${
+                            isSelected
+                              ? "bg-royal-purple text-gold-accent border-gold-primary shadow-sm"
+                              : "border-gray-200 text-text-dark hover:bg-gray-50"
+                          }`}
+                        >
+                          <span className="font-bold">{v.name}</span>
+                          <span className="font-serif">
+                            ₹{activePrice}
+                            {v.offerPrice && (
+                              <span className={`text-[10px] line-through ml-1 ${isSelected ? "text-gray-300" : "text-gray-400"}`}>
+                                ₹{v.price}
+                              </span>
+                            )}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Spice Level selection */}
-              {selectedItemForCustomization.spiceLevels?.length > 0 && (
+              {selectedItemForCustomization.spiceLevels?.length > 0 && !isSweetOrBeverage(selectedItemForCustomization) && (
                 <div className="space-y-3">
                   <h4 className="text-xs font-bold text-royal-purple uppercase tracking-wider">
                     Select Spice Level
